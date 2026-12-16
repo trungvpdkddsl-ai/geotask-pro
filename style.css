@@ -1,0 +1,42 @@
+/* Tùy chỉnh thanh cuộn gọn gàng */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Nút lọc trạng thái */
+.filter-btn {
+  background-color: #f1f5f9;
+  color: #475569;
+  transition: all 0.15s ease;
+}
+.filter-btn:hover {
+  background-color: #e2e8f0;
+}
+.filter-btn.active {
+  background-color: #047857;
+  color: #ffffff;
+}
+
+/* Hiệu ứng làm nổi bật thẻ hồ sơ khi có ghi chú được ghim */
+.record-pinned {
+  background-color: #fffbeb !important;
+  border-color: #f59e0b !important;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25), 0 4px 6px -1px rgba(0, 0, 0, 0.08);
+}
+
+/* Hiệu ứng ghi chú được ghim bên trong chi tiết */
+.note-pinned {
+  background-color: #fef3c7;
+  border-color: #f59e0b;
+}
