@@ -38,23 +38,23 @@
             <i data-lucide="compass" class="w-7 h-7 text-teal-300"></i>
           </div>
           <span class="inline-block text-[11px] font-bold tracking-wider uppercase px-2.5 py-1 rounded-full bg-teal-500/20 text-teal-200 border border-teal-400/30 mb-3">
-            PHIÊN BẢN ĐA NGƯỜI DÙNG 2.1
+            PHIÊN BẢN ĐỒNG BỘ 2 CHIỀU 2.2
           </span>
           <h1 class="text-2xl font-extrabold tracking-tight">GeoTask <span class="text-teal-300">Pro</span></h1>
           <p class="text-sm text-slate-300 mt-2 leading-relaxed">
-            Hệ thống quản lý hồ sơ địa chính, đo đạc bản đồ, cảnh báo hạn xử lý, tự động lập thư mục Google Drive &amp; soạn thảo biểu mẫu Luật Đất đai 2024.
+            Hệ thống quản lý hồ sơ địa chính, tách riêng số tờ/số thửa, đồng bộ 2 chiều Google Sheets, tự động tạo mã &amp; lưu trữ hồ sơ lên Google Drive.
           </p>
         </div>
         <div class="border-t border-white/10 pt-5 mt-6 space-y-2.5 text-xs text-slate-300">
-          <div class="flex items-center gap-2"><i data-lucide="shield-check" class="w-4 h-4 text-teal-400 shrink-0"></i> Phân quyền Quản lý / Nội nghiệp / Ngoại nghiệp / CTV</div>
-          <div class="flex items-center gap-2"><i data-lucide="folder-plus" class="w-4 h-4 text-teal-400 shrink-0"></i> Tự động tạo thư mục cha + 3 thư mục con trên Drive</div>
-          <div class="flex items-center gap-2"><i data-lucide="file-spreadsheet" class="w-4 h-4 text-teal-400 shrink-0"></i> Xuất Excel (.xlsx), soạn Word (.doc) &amp; báo Zalo</div>
+          <div class="flex items-center gap-2"><i data-lucide="shield-check" class="w-4 h-4 text-teal-400 shrink-0"></i> Phân quyền Quản lý (Toàn quyền Xóa/Sửa) &amp; Nhân viên</div>
+          <div class="flex items-center gap-2"><i data-lucide="folder-plus" class="w-4 h-4 text-teal-400 shrink-0"></i> Tự tạo mã hồ sơ &amp; lưu thư mục Drive mặc định</div>
+          <div class="flex items-center gap-2"><i data-lucide="arrow-left-right" class="w-4 h-4 text-teal-400 shrink-0"></i> Cập nhật tương tác 2 chiều với Google Sheets</div>
         </div>
       </div>
 
       <div class="md:col-span-7 p-8 flex flex-col justify-center">
         <h2 class="text-xl font-bold text-slate-800">Đăng nhập hệ thống</h2>
-        <p class="text-xs text-slate-500 mt-1">Nhập tài khoản nội bộ hoặc chọn nhanh tài khoản mẫu bên dưới để trải nghiệm.</p>
+        <p class="text-xs text-slate-500 mt-1">Nhập tài khoản nội bộ hoặc chọn nhanh tài khoản mẫu bên dưới để làm việc.</p>
 
         <form id="login-form" class="mt-5 space-y-4">
           <div>
@@ -91,7 +91,7 @@
           <div>
             <div class="flex items-center gap-2">
               <span class="font-bold text-base tracking-tight">GeoTask <span class="text-teal-400">Pro</span></span>
-              <span id="cloud-status-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 font-medium">Local Mode</span>
+              <span id="cloud-status-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 font-medium">Chờ nối GAS</span>
             </div>
             <p class="text-[11px] text-slate-400">Đo đạc Địa chính &amp; Tư vấn Pháp lý Đất đai</p>
           </div>
@@ -105,7 +105,7 @@
             <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Soạn thảo biểu mẫu
           </button>
           <button onclick="switchMainTab('cloud')" id="nav-cloud" class="nav-btn text-slate-300 hover:text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
-            <i data-lucide="cloud" class="w-3.5 h-3.5"></i> Drive, Zalo &amp; Online
+            <i data-lucide="cloud" class="w-3.5 h-3.5"></i> Sheets, Drive &amp; Zalo
           </button>
           <button onclick="switchMainTab('audit')" id="nav-audit" class="nav-btn admin-only text-slate-300 hover:text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
             <i data-lucide="history" class="w-3.5 h-3.5"></i> Nhật ký hệ thống
@@ -132,6 +132,27 @@
 
       <!-- TAB 1: RECORDS & DEADLINES -->
       <section id="tab-records" class="space-y-5">
+        <!-- Quick Linked Sheet & Drive Bar -->
+        <div class="bg-white border border-slate-200 rounded-xl px-4 py-2.5 shadow-2xs flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-3">
+            <a href="https://docs.google.com/spreadsheets/d/140-ZQ-Fv4p8hnSiO0egKaraYOvwcZ1Cd/edit?gid=1270065871#gid=1270065871" target="_blank" class="inline-flex items-center gap-1.5 font-semibold text-emerald-700 hover:underline">
+              <i data-lucide="table" class="w-4 h-4"></i> Bảng theo dõi Google Sheets (2 chiều)
+            </a>
+            <span class="text-slate-300">|</span>
+            <a href="https://drive.google.com/drive/folders/13o40Ox6mcWQuzK3YCjXRhgwL6eCb2Y-S" target="_blank" class="inline-flex items-center gap-1.5 font-semibold text-teal-700 hover:underline">
+              <i data-lucide="folder-check" class="w-4 h-4"></i> Thư mục gốc lưu Hồ sơ Drive
+            </a>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="pullFromGoogleSheets()" class="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg font-semibold flex items-center gap-1 cursor-pointer">
+              <i data-lucide="arrow-down-to-line" class="w-3.5 h-3.5"></i> Kéo từ Sheets về
+            </button>
+            <button onclick="pushToGoogleSheets()" class="px-2.5 py-1 bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 rounded-lg font-semibold flex items-center gap-1 cursor-pointer">
+              <i data-lucide="arrow-up-from-line" class="w-3.5 h-3.5"></i> Đẩy lên Sheets
+            </button>
+          </div>
+        </div>
+
         <!-- Urgent Banner -->
         <div id="urgent-banner" class="hidden bg-rose-50 border border-rose-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2.5">
@@ -204,7 +225,7 @@
           <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
             <div class="relative flex-1 min-w-[200px]">
               <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
-              <input id="search-input" oninput="renderRecords()" type="text" placeholder="Tìm mã HS, tên chủ đất, SĐT, xã/phường, số tờ/thửa..." class="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-teal-600" />
+              <input id="search-input" oninput="renderRecords()" type="text" placeholder="Tìm mã HS, tên chủ đất, SĐT, xã/phường, số tờ, số thửa..." class="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-teal-600" />
             </div>
             <select id="filter-assignee" onchange="renderRecords()" class="px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-teal-600">
               <option value="">Tất cả cán bộ</option>
@@ -226,8 +247,8 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <button onclick="syncFromCloud()" id="btn-sync-cloud" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer">
-              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Đồng bộ
+            <button onclick="syncTwoWay()" id="btn-sync-cloud" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Đồng bộ 2 chiều
             </button>
             <button onclick="exportToExcel()" class="px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer">
               <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Xuất Excel
@@ -248,11 +269,13 @@
               <thead>
                 <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
                   <th class="py-3 px-3.5">Mã hồ sơ &amp; Thủ tục</th>
-                  <th class="py-3 px-3.5">Chủ sử dụng đất &amp; Thửa đất</th>
+                  <th class="py-3 px-3.5">Chủ sử dụng đất &amp; Địa chỉ</th>
+                  <th class="py-3 px-3.5 text-center">Số tờ</th>
+                  <th class="py-3 px-3.5 text-center">Số thửa</th>
                   <th class="py-3 px-3.5">Hạn trả kết quả</th>
                   <th class="py-3 px-3.5">Tiến độ &amp; Cán bộ</th>
                   <th class="py-3 px-3.5 finance-col">Chi phí (VNĐ)</th>
-                  <th class="py-3 px-3.5 text-right">Thao tác nhanh</th>
+                  <th class="py-3 px-3.5 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody id="records-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
@@ -306,52 +329,58 @@
         </div>
       </section>
 
-      <!-- TAB 3: CLOUD, GOOGLE DRIVE, ZALO & DEPLOY -->
+      <!-- TAB 3: CLOUD, GOOGLE SHEETS, GOOGLE DRIVE & ZALO -->
       <section id="tab-cloud" class="hidden space-y-5">
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <!-- Left: Connection Config -->
           <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
             <div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
               <div class="w-9 h-9 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center">
-                <i data-lucide="link" class="w-5 h-5"></i>
+                <i data-lucide="arrow-left-right" class="w-5 h-5"></i>
               </div>
               <div>
-                <h3 class="text-sm font-bold text-slate-800">Kết nối Google Sheets, Google Drive &amp; Zalo</h3>
-                <p class="text-xs text-slate-500">Đồng bộ đa máy tính và tự động tạo thư mục Drive khi tiếp nhận hồ sơ</p>
+                <h3 class="text-sm font-bold text-slate-800">Cấu hình Đồng bộ 2 chiều Google Sheets &amp; Google Drive</h3>
+                <p class="text-xs text-slate-500">Đã tích hợp sẵn ID bảng tính theo dõi và thư mục lưu trữ Drive của bạn</p>
               </div>
             </div>
 
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">URL Web App Google Apps Script</label>
-              <input id="cfg-gas-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
-              <p class="text-[11px] text-slate-400 mt-1">Dán link triển khai Apps Script để tự động tạo thư mục Drive + lưu Google Sheets.</p>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Link Google Sheets theo dõi hồ sơ (2 chiều)</label>
+              <input id="cfg-sheet-url" type="url" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-emerald-50/40 font-medium" />
             </div>
 
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">ID Thư mục gốc trên Google Drive (Tùy chọn)</label>
-              <input id="cfg-drive-folder-id" type="text" placeholder="Ví dụ: 1A2b3C4d5E6f7G8h9I0j..." class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
-              <p class="text-[11px] text-slate-400 mt-1">Mỗi hồ sơ mới sẽ tạo 1 thư mục cha + 3 thư mục con bên trong thư mục gốc này.</p>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Link Thư mục Google Drive lưu trữ hồ sơ</label>
+              <input id="cfg-drive-folder-url" type="url" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-teal-50/40 font-medium" />
+              <p class="text-[11px] text-slate-500 mt-1">Khi tạo hồ sơ mới, phần mềm tự tạo mã <code>HS-YYYYMMDD-XXXX</code> và tạo thư mục con kèm 4 thư mục giấy tờ bên trong thư mục Drive này.</p>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">URL Web App Google Apps Script (Cầu nối thực thi 2 chiều) *</label>
+              <input id="cfg-gas-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
+              <p class="text-[11px] text-slate-400 mt-1">Dán URL Web App sau khi triển khai đoạn mã <b>Code.gs</b> bên phải vào Google Sheets của bạn.</p>
             </div>
 
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Zalo Webhook URL / Link nhóm Zalo điều hành</label>
-              <input id="cfg-zalo-webhook" type="text" placeholder="https://hooks.zapier.com/... hoặc https://zalo.me/g/..." class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
+              <input id="cfg-zalo-webhook" type="text" placeholder="https://zalo.me/g/... hoặc Webhook URL" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
             </div>
 
             <div class="flex flex-wrap gap-2 pt-2">
               <button onclick="saveCloudConfig()" class="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold rounded-lg cursor-pointer">Lưu cấu hình</button>
-              <button onclick="syncFromCloud()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-lg cursor-pointer">Kiểm tra &amp; Đồng bộ ngay</button>
+              <button onclick="pullFromGoogleSheets()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg cursor-pointer">Kéo dữ liệu từ Sheets về</button>
+              <button onclick="pushToGoogleSheets()" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-lg cursor-pointer">Đẩy dữ liệu lên Sheets</button>
             </div>
 
             <!-- Deploy Guide -->
             <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5 mt-4">
               <h4 class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                <i data-lucide="globe" class="w-4 h-4 text-teal-600"></i> Xuất bản Online lên GitHub &amp; Vercel miễn phí
+                <i data-lucide="globe" class="w-4 h-4 text-teal-600"></i> Hướng dẫn kích hoạt đồng bộ 2 chiều trong 2 phút
               </h4>
               <ol class="text-xs text-slate-600 list-decimal pl-4 space-y-1">
-                <li>Tải tệp <b>index.html</b> và <b>vercel.json</b> bên dưới vào cùng một thư mục trên máy tính.</li>
-                <li>Tải lên kho GitHub <b>trungvpdkddsl-ai</b> (hoặc kéo thả nguyên thư mục vào <b>vercel.com/new</b>).</li>
-                <li>Gửi đường dẫn <code>.vercel.app</code> cho nhân viên và CTV đăng nhập làm việc chung 24/7.</li>
+                <li>Mở <a href="https://docs.google.com/spreadsheets/d/140-ZQ-Fv4p8hnSiO0egKaraYOvwcZ1Cd/edit?gid=1270065871#gid=1270065871" target="_blank" class="text-teal-700 font-bold underline">Google Sheets của bạn</a> → chọn <b>Tiện ích mở rộng (Extensions) → Apps Script</b>.</li>
+                <li>Xóa mã cũ, dán toàn bộ mã <b>Code.gs</b> bên cạnh vào và nhấn <b>Lưu (Ctrl+S)</b>.</li>
+                <li>Bấm <b>Triển khai (Deploy) → Tùy chọn triển khai mới → Ứng dụng web</b> (Quyền truy cập: <b>Bất kỳ ai / Anyone</b>) → Copy URL dán vào ô phía trên.</li>
               </ol>
               <div class="flex flex-wrap gap-2 pt-1">
                 <button onclick="downloadCurrentHtml()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer">
@@ -368,14 +397,14 @@
           <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col">
             <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-3">
               <div>
-                <h3 class="text-sm font-bold text-slate-800">Mã nguồn Backend Google Apps Script (Code.gs)</h3>
-                <p class="text-xs text-slate-500">Hỗ trợ tự động lập 4 thư mục Drive &amp; upload file đính kèm</p>
+                <h3 class="text-sm font-bold text-slate-800">Mã nguồn Google Apps Script 2 chiều (Code.gs)</h3>
+                <p class="text-xs text-slate-500">Tự động đọc/ghi bảng tính, tạo folder Drive &amp; lưu file giấy tờ upload</p>
               </div>
               <button onclick="copyGasCode()" class="px-3 py-1.5 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer">
                 <i data-lucide="copy" class="w-3.5 h-3.5"></i> Sao chép Code.gs
               </button>
             </div>
-            <pre id="gas-code-box" class="bg-slate-900 text-emerald-300 text-[11px] p-3.5 rounded-xl overflow-auto flex-1 max-h-[430px] leading-relaxed"></pre>
+            <pre id="gas-code-box" class="bg-slate-900 text-emerald-300 text-[11px] p-3.5 rounded-xl overflow-auto flex-1 max-h-[450px] leading-relaxed"></pre>
           </div>
         </div>
       </section>
@@ -385,7 +414,7 @@
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
             <h3 class="text-sm font-bold text-slate-800">Nhật ký hoạt động toàn hệ thống (Audit Log)</h3>
-            <p class="text-xs text-slate-500">Ghi nhận mọi thao tác tạo hồ sơ, lập folder Drive, gia hạn, upload tài liệu và ghi chú nội bộ</p>
+            <p class="text-xs text-slate-500">Ghi nhận mọi thao tác tạo, sửa, xóa hồ sơ, đồng bộ Google Sheets và upload giấy tờ</p>
           </div>
           <button onclick="clearSystemLogs()" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold rounded-lg cursor-pointer">Xóa bớt log cũ</button>
         </div>
@@ -397,7 +426,7 @@
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 class="text-sm font-bold text-slate-800">Quản lý Tài khoản &amp; Phân quyền Nhân sự</h3>
-            <p class="text-xs text-slate-500">Cấp tài khoản cho cán bộ nội nghiệp, ngoại nghiệp đo đạc và cộng tác viên</p>
+            <p class="text-xs text-slate-500">Chỉ tài khoản Quản lý mới có quyền xóa hồ sơ và quản lý nhân sự</p>
           </div>
           <button onclick="openAddUserModal()" class="px-3.5 py-2 bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold rounded-lg flex items-center gap-1.5 cursor-pointer">
             <i data-lucide="user-plus" class="w-4 h-4"></i> Thêm tài khoản mới
@@ -459,16 +488,21 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
-          <div class="sm:col-span-2">
+        <!-- SEPARATE SHEET NUMBER (SO TO) & PARCEL NUMBER (SO THUA) -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <div class="sm:col-span-6">
             <label class="block font-semibold text-slate-700 mb-1">Địa chỉ thửa đất (Xã/Phường, Tỉnh) *</label>
             <input id="rec-address" type="text" required placeholder="Xã Tam Sơn, Phú Thọ" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
           </div>
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">Tờ / Thửa số</label>
-            <input id="rec-parcel" type="text" placeholder="Tờ 12 / Thửa 45" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          <div class="sm:col-span-2">
+            <label class="block font-semibold text-teal-800 mb-1">Số tờ *</label>
+            <input id="rec-sheet-no" type="text" placeholder="14" class="w-full px-3 py-2 rounded-lg border border-teal-300 bg-teal-50/30 font-semibold" />
           </div>
-          <div>
+          <div class="sm:col-span-2">
+            <label class="block font-semibold text-teal-800 mb-1">Số thửa *</label>
+            <input id="rec-parcel-no" type="text" placeholder="128" class="w-full px-3 py-2 rounded-lg border border-teal-300 bg-teal-50/30 font-semibold" />
+          </div>
+          <div class="sm:col-span-2">
             <label class="block font-semibold text-slate-700 mb-1">Diện tích (m²)</label>
             <input id="rec-area" type="text" placeholder="150.5" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
           </div>
@@ -519,15 +553,31 @@
             <input id="rec-paid-fee" type="number" value="0" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
           </div>
           <div>
-            <label class="block font-semibold text-slate-700 mb-1">Link Google Drive (Tự động tạo)</label>
-            <input id="rec-drive-link" type="url" placeholder="Tự động lập thư mục khi lưu" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+            <label class="block font-semibold text-slate-700 mb-1">Link Thư mục Drive hồ sơ</label>
+            <input id="rec-drive-link" type="url" placeholder="Tự động lưu vào folder Drive gốc" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
           </div>
+        </div>
+
+        <!-- UPLOAD RELATED DOCUMENTS DIRECTLY ON CREATE -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="font-bold text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="paperclip" class="w-3.5 h-3.5 text-teal-700"></i> Đính kèm giấy tờ liên quan ngay khi tiếp nhận (CCCD, Bìa đỏ, Bản vẽ...)
+            </label>
+            <select id="rec-init-doc-category" class="px-2 py-1 rounded border border-slate-300 bg-white text-[11px]">
+              <option value="01_CCCD_Giay_to_tuy_than">01_CCCD_Giay_to_tuy_than</option>
+              <option value="02_GCN_Bia_do_Ho_so_cu">02_GCN_Bia_do_Ho_so_cu</option>
+              <option value="03_Ban_ve_Do_dac_DXF_DWG">03_Ban_ve_Do_dac_DXF_DWG</option>
+              <option value="04_Don_tu_Bien_ban_Giap_ranh">04_Don_tu_Bien_ban_Giap_ranh</option>
+            </select>
+          </div>
+          <input id="rec-init-files" type="file" multiple class="w-full text-[11px] bg-white p-1.5 rounded-lg border border-slate-300" />
         </div>
 
         <div class="bg-teal-50 border border-teal-200 rounded-xl p-3 flex items-start gap-2.5">
           <input id="rec-auto-drive" type="checkbox" checked class="mt-0.5 rounded text-teal-700" />
           <label for="rec-auto-drive" class="text-[11px] text-teal-900 leading-relaxed">
-            <b>Tự động lập cây thư mục Google Drive:</b> Khi lưu hồ sơ mới, hệ thống tự tạo thư mục cha chuẩn <code>MA-HS_TEN-CHU-DAT_DIA-CHI</code> cùng 3 thư mục con (<code>01_Phap_ly_CCCD_Bia_do</code>, <code>02_Ban_ve_Do_dac_DXF_DWG</code>, <code>03_Ho_so_In_an_Trinh_ky</code>).
+            <b>Tự động lập thư mục &amp; đồng bộ 2 chiều:</b> Tự động tạo thư mục mã hồ sơ trong thư mục Drive gốc (<code>13o40Ox6mcWQuzK3YCjXRhgwL6eCb2Y-S</code>) và ghi dòng mới sang Google Sheets.
           </label>
         </div>
 
@@ -538,13 +588,13 @@
 
         <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
           <button type="button" onclick="closeRecordModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg cursor-pointer">Hủy</button>
-          <button type="submit" class="px-5 py-2 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-lg shadow-sm cursor-pointer">Lưu hồ sơ &amp; Tạo thư mục</button>
+          <button type="submit" class="px-5 py-2 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-lg shadow-sm cursor-pointer">Lưu hồ sơ &amp; Đồng bộ</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- MODAL: RECORD DETAIL (NOTES, DRIVE FOLDERS & UPLOAD, AUDIT HISTORY) -->
+  <!-- MODAL: RECORD DETAIL (NOTES, DRIVE FOLDERS & MULTI-DOC UPLOAD, AUDIT HISTORY, ADMIN DELETE) -->
   <div id="detail-modal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden">
       <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
@@ -564,7 +614,7 @@
           <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1.5">
             <div class="flex justify-between"><span class="text-slate-500">Chủ sử dụng đất:</span><b id="det-owner" class="text-slate-800"></b></div>
             <div class="flex justify-between"><span class="text-slate-500">Điện thoại / CCCD:</span><b id="det-phone" class="text-slate-800"></b></div>
-            <div class="flex justify-between"><span class="text-slate-500">Thửa đất / Diện tích:</span><b id="det-parcel" class="text-slate-800"></b></div>
+            <div class="flex justify-between"><span class="text-slate-500">Số tờ / Số thửa / Diện tích:</span><b id="det-parcel" class="text-teal-800"></b></div>
             <div class="flex justify-between"><span class="text-slate-500">Địa chỉ:</span><b id="det-address" class="text-slate-800 text-right"></b></div>
             <div class="flex justify-between"><span class="text-slate-500">Hạn trả kết quả:</span><b id="det-due" class="text-rose-700"></b></div>
             <div id="det-finance-row" class="flex justify-between border-t border-slate-200 pt-1.5 mt-1.5">
@@ -579,11 +629,11 @@
             <div id="det-stage-buttons" class="grid grid-cols-1 gap-1.5"></div>
           </div>
 
-          <!-- Google Drive Tree & File Upload -->
+          <!-- Google Drive Tree & Related Documents Upload -->
           <div class="border border-teal-200 bg-teal-50/40 rounded-xl p-3.5 space-y-2.5">
             <div class="flex items-center justify-between">
               <span class="font-bold text-teal-900 flex items-center gap-1.5">
-                <i data-lucide="folder-tree" class="w-4 h-4 text-teal-700"></i> Thư mục Google Drive hồ sơ
+                <i data-lucide="folder-tree" class="w-4 h-4 text-teal-700"></i> Thư mục Google Drive &amp; Giấy tờ liên quan
               </span>
               <a id="det-drive-open" href="#" target="_blank" class="text-teal-700 hover:underline font-bold flex items-center gap-1">
                 Mở Drive <i data-lucide="external-link" class="w-3 h-3"></i>
@@ -591,18 +641,22 @@
             </div>
             <div id="det-drive-tree" class="bg-white rounded-lg p-2.5 border border-teal-100 text-[11px] font-mono text-slate-700 space-y-1"></div>
 
-            <div class="pt-1">
-              <label class="block font-semibold text-slate-700 mb-1">Upload tài liệu lên thư mục hồ sơ (PDF, DWG, Ảnh...)</label>
-              <div class="flex flex-wrap gap-2">
+            <div class="pt-1 space-y-1.5">
+              <label class="block font-semibold text-slate-700">Upload giấy tờ liên quan (CCCD, Sổ đỏ, Bản vẽ, Đơn từ...)</label>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                 <select id="det-upload-subfolder" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px]">
-                  <option value="01_Phap_ly_CCCD_Bia_do">01_Phap_ly_CCCD_Bia_do</option>
-                  <option value="02_Ban_ve_Do_dac_DXF_DWG">02_Ban_ve_Do_dac_DXF_DWG</option>
-                  <option value="03_Ho_so_In_an_Trinh_ky">03_Ho_so_In_an_Trinh_ky</option>
+                  <option value="01_CCCD_Giay_to_tuy_than">01_CCCD_Giay_to_tuy_than</option>
+                  <option value="02_GCN_Bia_do_Ho_so_cu">02_GCN_Bia_do_Ho_so_cu</option>
+                  <option value="03_Ban_ve_Do_dac_DXF_DWG">03_Ban_ve_Do_dac_DXF_DWG</option>
+                  <option value="04_Don_tu_Bien_ban_Giap_ranh">04_Don_tu_Bien_ban_Giap_ranh</option>
                 </select>
-                <input id="det-file-input" type="file" multiple class="text-[11px] flex-1" />
-                <button type="button" onclick="uploadFilesToDrive()" class="px-3 py-1.5 bg-teal-700 hover:bg-teal-800 text-white font-semibold rounded-lg text-[11px] cursor-pointer">Tải lên</button>
+                <input id="det-doc-label" type="text" placeholder="Tên giấy tờ (VD: CCCD chồng, Bìa đỏ gốc...)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px]" />
               </div>
-              <div id="det-uploaded-files" class="mt-2 space-y-1"></div>
+              <div class="flex gap-2">
+                <input id="det-file-input" type="file" multiple class="text-[11px] flex-1 bg-white p-1 rounded border border-slate-300" />
+                <button type="button" onclick="uploadFilesToDrive()" class="px-3 py-1.5 bg-teal-700 hover:bg-teal-800 text-white font-semibold rounded-lg text-[11px] cursor-pointer">Tải lên Drive</button>
+              </div>
+              <div id="det-uploaded-files" class="mt-2 space-y-1 max-h-36 overflow-y-auto"></div>
             </div>
           </div>
         </div>
@@ -645,7 +699,10 @@
           <button onclick="copyZaloSingleDetail()" class="px-2.5 py-1.5 bg-sky-100 hover:bg-sky-200 text-sky-800 text-xs font-semibold rounded-lg cursor-pointer">Copy nhắc Zalo</button>
           <button onclick="openTemplateForDetail()" class="px-2.5 py-1.5 bg-indigo-100 hover:bg-indigo-200 text-indigo-800 text-xs font-semibold rounded-lg cursor-pointer">Soạn biểu mẫu</button>
         </div>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-det-delete" onclick="deleteDetailRecord()" class="hidden px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg cursor-pointer flex items-center gap-1">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Xóa hồ sơ
+          </button>
           <button onclick="editCurrentDetail()" class="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold rounded-lg cursor-pointer">Sửa thông tin</button>
           <button onclick="markDetailCompleted()" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg cursor-pointer">Hoàn thành &amp; Trả KQ</button>
         </div>
@@ -681,7 +738,7 @@
             <option value="noi_nghiep">Cán bộ Nội nghiệp (Biên tập bản đồ &amp; Hồ sơ)</option>
             <option value="ngoai_nghiep">Cán bộ Ngoại nghiệp (Đo đạc RTK / Toàn đạc)</option>
             <option value="ctv">Cộng tác viên (Chỉ xem hồ sơ của mình, ẩn phí)</option>
-            <option value="admin">Quản lý hệ thống (Toàn quyền)</option>
+            <option value="admin">Quản lý hệ thống (Toàn quyền Thêm/Sửa/Xóa)</option>
           </select>
         </div>
         <div class="flex justify-end gap-2 pt-2">
@@ -696,16 +753,21 @@
   <div id="toast" class="fixed bottom-4 right-4 z-50 hidden bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2"></div>
 
   <script>
+    const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/140-ZQ-Fv4p8hnSiO0egKaraYOvwcZ1Cd/edit?gid=1270065871#gid=1270065871';
+    const DEFAULT_SHEET_ID = '140-ZQ-Fv4p8hnSiO0egKaraYOvwcZ1Cd';
+    const DEFAULT_DRIVE_FOLDER_URL = 'https://drive.google.com/drive/folders/13o40Ox6mcWQuzK3YCjXRhgwL6eCb2Y-S';
+    const DEFAULT_DRIVE_FOLDER_ID = '13o40Ox6mcWQuzK3YCjXRhgwL6eCb2Y-S';
+
     const STORAGE_KEYS = {
-      USERS: 'geotask_users_v21',
-      RECORDS: 'geotask_records_v21',
-      LOGS: 'geotask_logs_v21',
-      CONFIG: 'geotask_config_v21',
-      SESSION: 'geotask_session_v21'
+      USERS: 'geotask_users_v22',
+      RECORDS: 'geotask_records_v22',
+      LOGS: 'geotask_logs_v22',
+      CONFIG: 'geotask_config_v22',
+      SESSION: 'geotask_session_v22'
     };
 
     const ROLE_LABELS = {
-      admin: 'Quản lý hệ thống',
+      admin: 'Quản lý hệ thống (Toàn quyền)',
       ngoai_nghiep: 'Cán bộ Ngoại nghiệp',
       noi_nghiep: 'Cán bộ Nội nghiệp',
       ctv: 'Cộng tác viên'
@@ -749,11 +811,12 @@
       return {
         parentName,
         subfolders: [
-          '01_Phap_ly_CCCD_Bia_do',
-          '02_Ban_ve_Do_dac_DXF_DWG',
-          '03_Ho_so_In_an_Trinh_ky'
+          '01_CCCD_Giay_to_tuy_than',
+          '02_GCN_Bia_do_Ho_so_cu',
+          '03_Ban_ve_Do_dac_DXF_DWG',
+          '04_Don_tu_Bien_ban_Giap_ranh'
         ],
-        url: `https://drive.google.com/drive/search?q=${encodeURIComponent(parentName)}`,
+        url: DEFAULT_DRIVE_FOLDER_URL,
         files: []
       };
     }
@@ -763,55 +826,42 @@
         {
           id: 'rec-1', code: 'HS-20261201-1042', type: 'Đo đạc tách thửa',
           owner: 'Nguyễn Văn Hùng', phone: '0983412567', cccd: '026078004512',
-          address: 'Xã Tam Sơn, Phú Thọ', parcel: 'Tờ 14 / Thửa 128', area: '320.5',
+          address: 'Xã Tam Sơn, Phú Thọ', sheetNo: '14', parcelNo: '128', area: '320.5',
           receiveDate: offsetDateStr(-17), days: 15, dueDate: offsetDateStr(-2),
           assignee: 'ducnam', ctv: 'CTV Minh Quân', stage: WORKFLOW_STAGES[3],
           totalFee: 8500000, paidFee: 5000000,
           notes: [{ id: 'n1', tag: 'Khẩn cấp', text: 'Thiếu chữ ký hộ giáp ranh phía Đông (ông Bình đi vắng, hẹn chiều nay ký).', author: 'Đức Nam (Đo đạc)', time: '09:15 hôm nay', pinned: true }],
-          history: [{ time: offsetDateStr(-17) + ' 08:30', user: 'Lê Quang Trung', action: 'Tiếp nhận hồ sơ & tự động lập cây thư mục Google Drive.' }]
+          history: [{ time: offsetDateStr(-17) + ' 08:30', user: 'Lê Quang Trung', action: 'Tiếp nhận hồ sơ & lưu thư mục trên Google Drive.' }]
         },
         {
           id: 'rec-2', code: 'HS-20261204-2189', type: 'Cấp đổi / Cấp lại GCN',
           owner: 'Trần Thị Mai Lan', phone: '0912789456', cccd: '026185009123',
-          address: 'Xã Đồng Thịnh, Sông Lô, Phú Thọ', parcel: 'Tờ 08 / Thửa 64', area: '185.0',
+          address: 'Xã Đồng Thịnh, Sông Lô, Phú Thọ', sheetNo: '08', parcelNo: '64', area: '185.0',
           receiveDate: offsetDateStr(-15), days: 15, dueDate: offsetDateStr(0),
           assignee: 'thao', ctv: '', stage: WORKFLOW_STAGES[3],
           totalFee: 4500000, paidFee: 4500000,
           notes: [{ id: 'n2', tag: 'Nội nghiệp', text: 'Đã xuất trích lục bản đồ địa chính trên gCadas, chuẩn bị nộp bộ phận 1 cửa.', author: 'Thu Thảo (Nội nghiệp)', time: 'Hôm qua 16:40', pinned: true }],
-          history: [{ time: offsetDateStr(-15) + ' 10:00', user: 'Lê Quang Trung', action: 'Tiếp nhận hồ sơ & tự động lập cây thư mục Google Drive.' }]
+          history: [{ time: offsetDateStr(-15) + ' 10:00', user: 'Lê Quang Trung', action: 'Tiếp nhận hồ sơ & lưu thư mục trên Google Drive.' }]
         },
         {
           id: 'rec-3', code: 'HS-20261206-3094', type: 'Chuyển nhượng / Tặng cho',
           owner: 'Phạm Quốc Bảo', phone: '0977654321', cccd: '001090012345',
-          address: 'Phường Hà Đông, Hà Nội', parcel: 'Tờ 22 / Thửa 91', area: '72.4',
+          address: 'Phường Hà Đông, Hà Nội', sheetNo: '22', parcelNo: '91', area: '72.4',
           receiveDate: offsetDateStr(-10), days: 12, dueDate: offsetDateStr(2),
           assignee: 'hanh', ctv: 'CTV Minh Quân', stage: WORKFLOW_STAGES[2],
           totalFee: 6000000, paidFee: 3000000,
           notes: [{ id: 'n3', tag: 'Bổ sung giấy tờ', text: 'Khách hẹn sáng mai mang bản gốc Giấy chứng nhận kết hôn để công chứng.', author: 'Mỹ Hạnh (Hồ sơ)', time: '14:20 hôm nay', pinned: false }],
-          history: [{ time: offsetDateStr(-10) + ' 14:15', user: 'Lê Quang Trung', action: 'Tiếp nhận hồ sơ & tự động lập cây thư mục Google Drive.' }]
+          history: [{ time: offsetDateStr(-10) + ' 14:15', user: 'Lê Quang Trung', action: 'Tiếp nhận hồ sơ & lưu thư mục trên Google Drive.' }]
         },
         {
           id: 'rec-4', code: 'HS-20261210-4410', type: 'Đo đạc hiện trạng / Cắm mốc',
           owner: 'Công ty TNHH Xây dựng Thành Công', phone: '0904112233', cccd: '2500678910',
-          address: 'KCN Bá Thiện, Vĩnh Phúc', parcel: 'Tờ 05 / Thửa 12', area: '2450.0',
+          address: 'KCN Bá Thiện, Vĩnh Phúc', sheetNo: '05', parcelNo: '12', area: '2450.0',
           receiveDate: offsetDateStr(-6), days: 14, dueDate: offsetDateStr(8),
           assignee: 'cuong', ctv: '', stage: WORKFLOW_STAGES[1],
           totalFee: 18000000, paidFee: 10000000,
           notes: [{ id: 'n4', tag: 'Ngoại nghiệp', text: 'Đã bay flycam + đo lưới khống chế RTK 6 điểm mốc ranh giới.', author: 'Mạnh Cường (Đo đạc)', time: 'Hôm qua 11:05', pinned: false }],
-          history: [{ time: offsetDateStr(-6) + ' 09:00', user: 'Lê Quang Trung', action: 'Tiếp nhận hồ sơ & tự động lập cây thư mục Google Drive.' }]
-        },
-        {
-          id: 'rec-5', code: 'HS-20261120-5501', type: 'Thừa kế quyền SDĐ',
-          owner: 'Hoàng Văn Đức', phone: '0968998877', cccd: '026065007890',
-          address: 'Việt Trì, Phú Thọ', parcel: 'Tờ 19 / Thửa 203', area: '210.0',
-          receiveDate: offsetDateStr(-25), days: 20, dueDate: offsetDateStr(-5),
-          assignee: 'huong', ctv: '', stage: WORKFLOW_STAGES[4],
-          totalFee: 7500000, paidFee: 7500000,
-          notes: [],
-          history: [
-            { time: offsetDateStr(-25) + ' 08:45', user: 'Lê Quang Trung', action: 'Tiếp nhận hồ sơ & lập folder Drive.' },
-            { time: offsetDateStr(-6) + ' 16:00', user: 'Lan Hương (Kế toán/HS)', action: 'Đã bàn giao sổ đỏ mới cho khách hàng.' }
-          ]
+          history: [{ time: offsetDateStr(-6) + ' 09:00', user: 'Lê Quang Trung', action: 'Tiếp nhận hồ sơ & lưu thư mục trên Google Drive.' }]
         }
       ];
       return samples.map(r => ({
@@ -824,7 +874,12 @@
       users: [],
       records: [],
       logs: [],
-      config: { gasUrl: '', driveFolderId: '', zaloWebhook: '' },
+      config: {
+        sheetUrl: DEFAULT_SHEET_URL,
+        driveFolderUrl: DEFAULT_DRIVE_FOLDER_URL,
+        gasUrl: '',
+        zaloWebhook: ''
+      },
       currentUser: null,
       quickFilter: 'all',
       viewMode: 'table',
@@ -843,11 +898,18 @@
 
         const savedLogs = JSON.parse(localStorage.getItem(STORAGE_KEYS.LOGS));
         state.logs = Array.isArray(savedLogs) ? savedLogs : [
-          { time: new Date().toLocaleString('vi-VN'), user: 'Hệ thống', text: 'Khởi tạo dữ liệu GeoTask Pro v2.1 thành công.' }
+          { time: new Date().toLocaleString('vi-VN'), user: 'Hệ thống', text: 'Khởi tạo dữ liệu GeoTask Pro v2.2.' }
         ];
 
         const savedConfig = JSON.parse(localStorage.getItem(STORAGE_KEYS.CONFIG));
-        if (savedConfig) state.config = { ...state.config, ...savedConfig };
+        if (savedConfig) {
+          state.config = {
+            ...state.config,
+            ...savedConfig,
+            sheetUrl: savedConfig.sheetUrl || DEFAULT_SHEET_URL,
+            driveFolderUrl: savedConfig.driveFolderUrl || DEFAULT_DRIVE_FOLDER_URL
+          };
+        }
 
         const savedSession = JSON.parse(localStorage.getItem(STORAGE_KEYS.SESSION));
         if (savedSession && savedSession.username) {
@@ -855,7 +917,6 @@
           if (found) state.currentUser = found;
         }
       } catch (e) {
-        console.error('Lỗi nạp dữ liệu LocalStorage:', e);
         state.users = DEFAULT_USERS;
         state.records = getSeedRecords();
       }
@@ -873,18 +934,21 @@
       el.textContent = msg;
       el.classList.remove('hidden');
       clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3400);
     }
 
     function pushSystemLog(text) {
-      const entry = {
+      state.logs.unshift({
         time: new Date().toLocaleString('vi-VN'),
         user: state.currentUser ? state.currentUser.fullName : 'Hệ thống',
         text
-      };
-      state.logs.unshift(entry);
-      if (state.logs.length > 200) state.logs.length = 200;
+      });
+      if (state.logs.length > 250) state.logs.length = 250;
       saveAllState();
+    }
+
+    function isAdminUser() {
+      return state.currentUser && state.currentUser.role === 'admin';
     }
 
     // AUTHENTICATION
@@ -915,7 +979,6 @@
       document.getElementById('current-user-name').textContent = user.fullName;
       document.getElementById('current-user-role').textContent = ROLE_LABELS[user.role] || user.role;
 
-      // Role visibility
       document.querySelectorAll('.admin-only').forEach(el => {
         el.classList.toggle('hidden', user.role !== 'admin');
       });
@@ -1031,7 +1094,6 @@
       document.getElementById('stat-progress').textContent = cProgress;
       document.getElementById('stat-completed').textContent = cCompleted;
 
-      // Urgent Banner
       const banner = document.getElementById('urgent-banner');
       if (cOverdue > 0 || cDueSoon > 0) {
         banner.classList.remove('hidden');
@@ -1054,7 +1116,7 @@
         if (fAssignee && r.assignee !== fAssignee) return false;
         if (fType && r.type !== fType) return false;
         if (q) {
-          const hay = `${r.code} ${r.owner} ${r.phone} ${r.address} ${r.parcel} ${r.type}`.toLowerCase();
+          const hay = `${r.code} ${r.owner} ${r.phone} ${r.address} ${r.sheetNo || ''} ${r.parcelNo || ''} ${r.type}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -1063,6 +1125,7 @@
       const tbody = document.getElementById('records-tbody');
       const empty = document.getElementById('empty-state');
       const isCtv = state.currentUser && state.currentUser.role === 'ctv';
+      const canDelete = isAdminUser();
 
       if (filtered.length === 0) {
         tbody.innerHTML = '';
@@ -1075,7 +1138,8 @@
           const staffName = staffObj ? staffObj.fullName : r.assignee;
           const pinnedNote = (r.notes || []).find(n => n.pinned) || (r.notes || [])[0];
           const remainFee = Math.max(0, (Number(r.totalFee) || 0) - (Number(r.paidFee) || 0));
-          const driveUrl = (r.drive && r.drive.url) ? r.drive.url : '#';
+          const driveUrl = (r.drive && r.drive.url) ? r.drive.url : DEFAULT_DRIVE_FOLDER_URL;
+          const docCount = (r.drive && r.drive.files) ? r.drive.files.length : 0;
 
           return `
             <tr class="hover:bg-slate-50/90 transition">
@@ -1083,14 +1147,21 @@
                 <div class="flex items-center gap-1.5">
                   <button onclick="openDetailModal('${r.id}')" class="font-mono font-bold text-teal-800 hover:underline cursor-pointer">${r.code}</button>
                   <a href="${driveUrl}" target="_blank" title="Mở thư mục Google Drive" class="text-slate-400 hover:text-teal-600"><i data-lucide="folder-open" class="w-3.5 h-3.5"></i></a>
+                  ${docCount > 0 ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-teal-50 text-teal-700 border border-teal-200 font-semibold">${docCount} file</span>` : ''}
                 </div>
                 <div class="font-semibold text-slate-700 mt-0.5">${r.type}</div>
                 ${pinnedNote ? `<div class="mt-1 inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 max-w-[230px] truncate" title="${pinnedNote.text}"><i data-lucide="pin" class="w-2.5 h-2.5 shrink-0"></i> ${pinnedNote.text}</div>` : ''}
               </td>
               <td class="py-3 px-3.5 align-top">
                 <div class="font-bold text-slate-800">${r.owner}</div>
-                <div class="text-[11px] text-slate-500">${r.phone} • ${r.parcel || 'Chưa nhập thửa'} (${r.area || '0'} m²)</div>
+                <div class="text-[11px] text-slate-500">${r.phone} • DT: ${r.area || '0'} m²</div>
                 <div class="text-[11px] text-slate-500">${r.address}</div>
+              </td>
+              <td class="py-3 px-3.5 align-top text-center">
+                <span class="inline-block font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-800">${r.sheetNo || '---'}</span>
+              </td>
+              <td class="py-3 px-3.5 align-top text-center">
+                <span class="inline-block font-mono font-bold px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200">${r.parcelNo || '---'}</span>
               </td>
               <td class="py-3 px-3.5 align-top">
                 <span class="inline-block px-2 py-0.5 rounded-md text-[11px] ${meta.badgeClass}">${meta.label}</span>
@@ -1108,9 +1179,10 @@
               </td>
               <td class="py-3 px-3.5 align-top text-right">
                 <div class="inline-flex items-center gap-1">
-                  <button onclick="openDetailModal('${r.id}')" title="Chi tiết, Drive & Ghi chú" class="px-2.5 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-800 font-semibold rounded-lg cursor-pointer">Chi tiết</button>
+                  <button onclick="openDetailModal('${r.id}')" title="Chi tiết, Upload giấy tờ & Ghi chú" class="px-2.5 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-800 font-semibold rounded-lg cursor-pointer">Chi tiết</button>
                   ${meta.status !== 'completed' ? `<button onclick="quickExtendRecord('${r.id}', 3)" title="Gia hạn thêm 3 ngày" class="px-2 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold rounded-lg cursor-pointer">+3d</button>` : ''}
                   <button onclick="copyZaloSingle('${r.id}')" title="Sao chép nhắc hạn Zalo" class="p-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 rounded-lg cursor-pointer"><i data-lucide="send" class="w-3.5 h-3.5"></i></button>
+                  ${canDelete ? `<button onclick="deleteRecordById('${r.id}')" title="Xóa hồ sơ (Quyền Quản lý)" class="p-1.5 bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white rounded-lg transition cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
                 </div>
               </td>
             </tr>
@@ -1145,7 +1217,7 @@
                       <span class="text-[10px] px-2 py-0.5 rounded ${meta.badgeClass}">${meta.label}</span>
                     </div>
                     <div class="font-bold text-xs text-slate-800 mt-1">${r.owner} — ${r.type}</div>
-                    <div class="text-[11px] text-slate-500 mt-0.5">${r.address} (${r.parcel})</div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">${r.address} • Tờ <b>${r.sheetNo || '-'}</b> / Thửa <b>${r.parcelNo || '-'}</b></div>
                     <div class="text-[11px] text-slate-600 mt-1.5 pt-1.5 border-t border-slate-100 flex justify-between">
                       <span>Hạn: <b>${formatDateVN(r.dueDate)}</b></span>
                       <span class="text-teal-700 font-semibold">Mở chi tiết →</span>
@@ -1159,6 +1231,40 @@
       `).join('');
     }
 
+    // DELETE RECORD (ADMIN ONLY)
+    async function deleteRecordById(id) {
+      if (!isAdminUser()) {
+        showToast('Chỉ tài khoản Quản lý mới có quyền xóa hồ sơ!');
+        return;
+      }
+      const rec = state.records.find(r => r.id === id);
+      if (!rec) return;
+      if (!confirm(`Bạn có chắc chắn muốn XÓA VĨNH VIỄN hồ sơ ${rec.code} của chủ đất "${rec.owner}" không?`)) return;
+
+      state.records = state.records.filter(r => r.id !== id);
+      pushSystemLog(`Quản lý ${state.currentUser.fullName} đã xóa hồ sơ ${rec.code} (${rec.owner}).`);
+      saveAllState();
+      populateSelectOptions();
+      renderRecords();
+      if (state.activeDetailId === id) closeDetailModal();
+      showToast(`Đã xóa hồ sơ ${rec.code}!`);
+
+      if (state.config.gasUrl) {
+        try {
+          await fetch(state.config.gasUrl, {
+            method: 'POST',
+            body: JSON.stringify({ action: 'deleteRecord', code: rec.code })
+          });
+        } catch (err) {
+          console.warn('Cloud delete sync warning:', err);
+        }
+      }
+    }
+
+    function deleteDetailRecord() {
+      if (state.activeDetailId) deleteRecordById(state.activeDetailId);
+    }
+
     // CREATE / EDIT MODAL
     function populateSelectOptions() {
       const fAssignee = document.getElementById('filter-assignee');
@@ -1170,7 +1276,7 @@
       fAssignee.innerHTML = '<option value="">Tất cả cán bộ</option>' + staffOptions;
       rAssignee.innerHTML = staffOptions;
       rStage.innerHTML = WORKFLOW_STAGES.map(s => `<option value="${s}">${s}</option>`).join('');
-      edRec.innerHTML = state.records.map(r => `<option value="${r.id}">${r.code} — ${r.owner} (${r.type})</option>`).join('');
+      edRec.innerHTML = state.records.map(r => `<option value="${r.id}">${r.code} — ${r.owner} (Tờ ${r.sheetNo || '-'} / Thửa ${r.parcelNo || '-'})</option>`).join('');
     }
 
     function regenerateRecordCode() {
@@ -1219,6 +1325,8 @@
       const address = document.getElementById('rec-address').value.trim();
       const autoDrive = document.getElementById('rec-auto-drive').checked;
       const initialNote = document.getElementById('rec-initial-note').value.trim();
+      const initFilesInput = document.getElementById('rec-init-files');
+      const initDocCat = document.getElementById('rec-init-doc-category').value;
 
       const payload = {
         code,
@@ -1227,7 +1335,8 @@
         phone: document.getElementById('rec-phone').value.trim(),
         cccd: document.getElementById('rec-cccd').value.trim(),
         address,
-        parcel: document.getElementById('rec-parcel').value.trim(),
+        sheetNo: document.getElementById('rec-sheet-no').value.trim(),
+        parcelNo: document.getElementById('rec-parcel-no').value.trim(),
         area: document.getElementById('rec-area').value.trim(),
         receiveDate: document.getElementById('rec-receive-date').value,
         days: parseInt(document.getElementById('rec-days').value || '15', 10),
@@ -1241,6 +1350,7 @@
 
       const nowStr = new Date().toLocaleString('vi-VN');
       const actor = state.currentUser ? state.currentUser.fullName : 'Quản lý';
+      let targetRecord = null;
 
       if (editId) {
         const idx = state.records.findIndex(r => r.id === editId);
@@ -1251,16 +1361,17 @@
             ...payload,
             drive: {
               ...state.records[idx].drive,
-              url: manualDrive || (state.records[idx].drive && state.records[idx].drive.url)
+              url: manualDrive || (state.records[idx].drive && state.records[idx].drive.url) || state.config.driveFolderUrl
             }
           };
           state.records[idx].history.unshift({ time: nowStr, user: actor, action: 'Cập nhật thông tin hồ sơ.' });
+          targetRecord = state.records[idx];
           pushSystemLog(`Cập nhật hồ sơ ${code} (${owner}).`);
         }
       } else {
         const driveMeta = buildDefaultDriveMeta(code, owner, address);
         const manualDrive = document.getElementById('rec-drive-link').value.trim();
-        if (manualDrive) driveMeta.url = manualDrive;
+        driveMeta.url = manualDrive || state.config.driveFolderUrl || DEFAULT_DRIVE_FOLDER_URL;
 
         const newRec = {
           id: 'rec-' + Date.now(),
@@ -1271,31 +1382,32 @@
             time: nowStr,
             user: actor,
             action: autoDrive
-              ? `Tiếp nhận hồ sơ & tự động lập cây thư mục Drive: ${driveMeta.parentName} (kèm 3 thư mục con).`
+              ? `Tự động tạo mã ${code} & lập thư mục Drive: ${driveMeta.parentName}.`
               : 'Tiếp nhận hồ sơ mới.'
           }]
         };
 
         state.records.unshift(newRec);
-        pushSystemLog(`Tạo mới hồ sơ ${code} (${owner}) và lập thư mục Drive ${driveMeta.parentName}.`);
+        targetRecord = newRec;
+        pushSystemLog(`Tạo mới hồ sơ ${code} (${owner}) — Tờ ${payload.sheetNo} / Thửa ${payload.parcelNo}.`);
+      }
 
-        if (autoDrive && state.config.gasUrl) {
-          try {
-            const resp = await fetch(state.config.gasUrl, {
-              method: 'POST',
-              body: JSON.stringify({
-                action: 'createRecordFolder',
-                rootFolderId: state.config.driveFolderId,
-                record: newRec
-              })
+      // Handle attached files during creation/edit
+      const uploadedPayloads = [];
+      if (targetRecord && initFilesInput && initFilesInput.files && initFilesInput.files.length > 0) {
+        targetRecord.drive = targetRecord.drive || buildDefaultDriveMeta(code, owner, address);
+        targetRecord.drive.files = targetRecord.drive.files || [];
+        for (const f of initFilesInput.files) {
+          targetRecord.drive.files.unshift({ name: f.name, label: f.name, subfolder: initDocCat, time: nowStr });
+          targetRecord.history.unshift({ time: nowStr, user: actor, action: `Đính kèm giấy tờ "${f.name}" vào mục ${initDocCat}.` });
+          if (state.config.gasUrl) {
+            const b64 = await fileToBase64(f);
+            uploadedPayloads.push({
+              subfolder: initDocCat,
+              fileName: f.name,
+              mimeType: f.type || 'application/octet-stream',
+              base64Data: b64.split(',')[1]
             });
-            const data = await resp.json();
-            if (data && data.folderUrl) {
-              newRec.drive.url = data.folderUrl;
-              showToast('Đã tự động tạo thư mục thật trên Google Drive!');
-            }
-          } catch (err) {
-            console.warn('Cloud sync fallback to local:', err);
           }
         }
       }
@@ -1304,10 +1416,35 @@
       populateSelectOptions();
       renderRecords();
       closeRecordModal();
-      showToast(editId ? 'Đã lưu cập nhật hồ sơ!' : 'Đã tạo hồ sơ & cây thư mục Google Drive!');
+      showToast(editId ? 'Đã lưu cập nhật hồ sơ!' : `Đã tạo hồ sơ ${code} & thư mục Google Drive!`);
+
+      // Push 2-way to Google Apps Script if configured
+      if (state.config.gasUrl && targetRecord) {
+        try {
+          const resp = await fetch(state.config.gasUrl, {
+            method: 'POST',
+            body: JSON.stringify({
+              action: editId ? 'upsertRecord' : 'createRecordAndFolder',
+              rootFolderId: extractDriveFolderId(state.config.driveFolderUrl),
+              sheetId: extractSheetId(state.config.sheetUrl),
+              record: targetRecord,
+              files: uploadedPayloads
+            })
+          });
+          const resData = await resp.json();
+          if (resData && resData.folderUrl) {
+            targetRecord.drive.url = resData.folderUrl;
+            saveAllState();
+            renderRecords();
+            showToast('Đã tạo thư mục thật trên Google Drive & đồng bộ Google Sheets!');
+          }
+        } catch (err) {
+          console.warn('Cloud sync fallback:', err);
+        }
+      }
     });
 
-    // DETAIL MODAL (NOTES, HISTORY, DRIVE)
+    // DETAIL MODAL (NOTES, HISTORY, DRIVE, DELETE)
     function openDetailModal(id) {
       const rec = state.records.find(r => r.id === id);
       if (!rec) return;
@@ -1323,9 +1460,13 @@
       document.getElementById('det-title').textContent = `${rec.type} — ${rec.owner}`;
       document.getElementById('det-owner').textContent = rec.owner;
       document.getElementById('det-phone').textContent = `${rec.phone}${rec.cccd ? ' • CCCD: ' + rec.cccd : ''}`;
-      document.getElementById('det-parcel').textContent = `${rec.parcel || '---'} (${rec.area || '0'} m²)`;
+      document.getElementById('det-parcel').textContent = `Tờ số: ${rec.sheetNo || '---'} | Thửa số: ${rec.parcelNo || '---'} (${rec.area || '0'} m²)`;
       document.getElementById('det-address').textContent = rec.address;
       document.getElementById('det-due').textContent = `${formatDateVN(rec.dueDate)} (${meta.label})`;
+
+      // Show Delete button ONLY for Admin
+      const delBtn = document.getElementById('btn-det-delete');
+      if (delBtn) delBtn.classList.toggle('hidden', !isAdminUser());
 
       const finRow = document.getElementById('det-finance-row');
       if (isCtv) {
@@ -1336,7 +1477,6 @@
         document.getElementById('det-finance').textContent = `${formatMoney(rec.totalFee)} / ${formatMoney(rec.paidFee)} / Còn ${formatMoney(remain)}`;
       }
 
-      // Stage buttons
       document.getElementById('det-stage-buttons').innerHTML = WORKFLOW_STAGES.map(st => {
         const active = rec.stage === st;
         return `
@@ -1347,9 +1487,8 @@
         `;
       }).join('');
 
-      // Drive Tree
       const dMeta = rec.drive || buildDefaultDriveMeta(rec.code, rec.owner, rec.address);
-      document.getElementById('det-drive-open').href = dMeta.url || '#';
+      document.getElementById('det-drive-open').href = dMeta.url || DEFAULT_DRIVE_FOLDER_URL;
       document.getElementById('det-drive-tree').innerHTML = `
         <div class="font-bold text-teal-800">📁 ${dMeta.parentName}</div>
         ${(dMeta.subfolders || []).map(sf => `<div class="pl-4 text-slate-600">└── 📂 ${sf}</div>`).join('')}
@@ -1358,8 +1497,20 @@
       const filesBox = document.getElementById('det-uploaded-files');
       const files = dMeta.files || [];
       filesBox.innerHTML = files.length === 0
-        ? '<p class="text-[11px] text-slate-400">Chưa có tệp nào được tải lên qua hệ thống.</p>'
-        : files.map(f => `<div class="text-[11px] bg-white px-2.5 py-1 rounded border border-slate-200 flex justify-between"><span>📄 <b>[${f.subfolder}]</b> ${f.name}</span><span class="text-slate-400">${f.time}</span></div>`).join('');
+        ? '<p class="text-[11px] text-slate-400">Chưa có giấy tờ nào được tải lên. Hãy chọn loại giấy tờ và tải lên ngay.</p>'
+        : files.map(f => `
+          <div class="text-[11px] bg-white px-2.5 py-1.5 rounded border border-slate-200 flex items-center justify-between gap-2">
+            <div class="truncate">
+              <span class="font-bold text-teal-700">[${f.subfolder}]</span>
+              <span class="font-semibold text-slate-800">${f.label || f.name}</span>
+              <span class="text-slate-400">(${f.name})</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              ${f.fileUrl ? `<a href="${f.fileUrl}" target="_blank" class="text-blue-600 hover:underline font-semibold">Xem</a>` : ''}
+              <span class="text-slate-400">${f.time}</span>
+            </div>
+          </div>
+        `).join('');
 
       renderDetailNotes(rec);
       renderDetailHistory(rec);
@@ -1424,6 +1575,7 @@
       renderDetailNotes(rec);
       renderDetailHistory(rec);
       renderRecords();
+      pushToGoogleSheets(true);
       showToast('Đã lưu ghi chú vào hồ sơ!');
     }
 
@@ -1450,6 +1602,7 @@
       saveAllState();
       openDetailModal(rec.id);
       renderRecords();
+      pushToGoogleSheets(true);
       showToast('Đã cập nhật tiến độ hồ sơ!');
     }
 
@@ -1466,6 +1619,7 @@
       saveAllState();
       if (state.activeDetailId === id) openDetailModal(id);
       renderRecords();
+      pushToGoogleSheets(true);
       showToast(`Đã gia hạn thêm ${extraDays} ngày!`);
     }
 
@@ -1489,7 +1643,8 @@
       document.getElementById('rec-phone').value = rec.phone;
       document.getElementById('rec-cccd').value = rec.cccd || '';
       document.getElementById('rec-address').value = rec.address;
-      document.getElementById('rec-parcel').value = rec.parcel || '';
+      document.getElementById('rec-sheet-no').value = rec.sheetNo || '';
+      document.getElementById('rec-parcel-no').value = rec.parcelNo || '';
       document.getElementById('rec-area').value = rec.area || '';
       document.getElementById('rec-receive-date').value = rec.receiveDate;
       document.getElementById('rec-days').value = rec.days || 15;
@@ -1508,8 +1663,10 @@
       const rec = state.records.find(r => r.id === state.activeDetailId);
       const input = document.getElementById('det-file-input');
       const subfolder = document.getElementById('det-upload-subfolder').value;
+      const customLabel = document.getElementById('det-doc-label').value.trim();
+
       if (!rec || !input.files || input.files.length === 0) {
-        showToast('Vui lòng chọn ít nhất 1 tệp tin để tải lên!');
+        showToast('Vui lòng chọn ít nhất 1 tệp giấy tờ để tải lên!');
         return;
       }
       const nowStr = new Date().toLocaleString('vi-VN');
@@ -1518,33 +1675,40 @@
       rec.drive.files = rec.drive.files || [];
 
       for (const file of input.files) {
-        rec.drive.files.unshift({ name: file.name, subfolder, time: nowStr });
-        rec.history.unshift({ time: nowStr, user: actor, action: `Upload tệp "${file.name}" vào thư mục ${subfolder}.` });
-        pushSystemLog(`Upload tệp "${file.name}" vào hồ sơ ${rec.code}.`);
+        const docTitle = customLabel || file.name;
+        const fileEntry = { name: file.name, label: docTitle, subfolder, time: nowStr, fileUrl: '' };
+        rec.drive.files.unshift(fileEntry);
+        rec.history.unshift({ time: nowStr, user: actor, action: `Upload giấy tờ "${docTitle}" (${file.name}) vào thư mục ${subfolder}.` });
+        pushSystemLog(`Upload giấy tờ "${docTitle}" vào hồ sơ ${rec.code}.`);
 
         if (state.config.gasUrl) {
           try {
             const base64 = await fileToBase64(file);
-            await fetch(state.config.gasUrl, {
+            const resp = await fetch(state.config.gasUrl, {
               method: 'POST',
               body: JSON.stringify({
                 action: 'uploadFile',
+                rootFolderId: extractDriveFolderId(state.config.driveFolderUrl),
                 folderName: rec.drive.parentName,
                 subfolder,
-                fileName: file.name,
+                fileName: `${docTitle}_${file.name}`,
                 mimeType: file.type || 'application/octet-stream',
                 base64Data: base64.split(',')[1]
               })
             });
+            const data = await resp.json();
+            if (data && data.fileUrl) fileEntry.fileUrl = data.fileUrl;
           } catch (err) {
             console.warn('Upload Cloud fallback local:', err);
           }
         }
       }
       input.value = '';
+      document.getElementById('det-doc-label').value = '';
       saveAllState();
       openDetailModal(rec.id);
-      showToast('Đã lưu danh sách tệp vào thư mục hồ sơ!');
+      renderRecords();
+      showToast('Đã lưu giấy tờ liên quan vào thư mục hồ sơ!');
     }
 
     function fileToBase64(file) {
@@ -1573,7 +1737,8 @@
           'Số điện thoại': r.phone,
           'Số CCCD': r.cccd || '',
           'Địa chỉ thửa đất': r.address,
-          'Tờ / Thửa': r.parcel || '',
+          'Số tờ': r.sheetNo || '',
+          'Số thửa': r.parcelNo || '',
           'Diện tích (m2)': r.area || '',
           'Ngày nhận': formatDateVN(r.receiveDate),
           'Hạn trả kết quả': formatDateVN(r.dueDate),
@@ -1591,7 +1756,7 @@
       const ws = XLSX.utils.json_to_sheet(rows);
       ws['!cols'] = [
         { wch: 5 }, { wch: 18 }, { wch: 24 }, { wch: 22 }, { wch: 14 },
-        { wch: 15 }, { wch: 28 }, { wch: 16 }, { wch: 12 }, { wch: 13 },
+        { wch: 15 }, { wch: 28 }, { wch: 10 }, { wch: 10 }, { wch: 12 }, { wch: 13 },
         { wch: 14 }, { wch: 18 }, { wch: 28 }, { wch: 20 }, { wch: 16 },
         { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 32 }
       ];
@@ -1609,7 +1774,7 @@
       if (!r) return;
       const meta = getDeadlineMeta(r);
       const staff = state.users.find(u => u.username === r.assignee);
-      const msg = `[NHẮC HẠN HỒ SƠ ĐỊA CHÍNH]\n- Mã HS: ${r.code}\n- Chủ đất: ${r.owner} (${r.phone})\n- Thủ tục: ${r.type}\n- Địa chỉ: ${r.address} (${r.parcel})\n- Hạn trả KQ: ${formatDateVN(r.dueDate)} (${meta.label})\n- Phụ trách: ${staff ? staff.fullName : r.assignee}\n- Tiến độ: ${r.stage}`;
+      const msg = `[NHẮC HẠN HỒ SƠ ĐỊA CHÍNH]\n- Mã HS: ${r.code}\n- Chủ đất: ${r.owner} (${r.phone})\n- Thủ tục: ${r.type}\n- Địa chỉ: ${r.address} (Tờ ${r.sheetNo || '-'} / Thửa ${r.parcelNo || '-'})\n- Hạn trả KQ: ${formatDateVN(r.dueDate)} (${meta.label})\n- Phụ trách: ${staff ? staff.fullName : r.assignee}\n- Tiến độ: ${r.stage}`;
       navigator.clipboard.writeText(msg);
       showToast('Đã sao chép nội dung nhắc hẹn gửi Zalo!');
     }
@@ -1630,7 +1795,7 @@
       const lines = urgentList.map((r, i) => {
         const meta = getDeadlineMeta(r);
         const staff = state.users.find(u => u.username === r.assignee);
-        return `${i + 1}. ${r.code} | ${r.owner} (${r.address}) -> ${meta.label} (Hạn ${formatDateVN(r.dueDate)}) - PT: ${staff ? staff.fullName : r.assignee}`;
+        return `${i + 1}. ${r.code} | ${r.owner} (Tờ ${r.sheetNo || '-'}/Thửa ${r.parcelNo || '-'} - ${r.address}) -> ${meta.label} (Hạn ${formatDateVN(r.dueDate)}) - PT: ${staff ? staff.fullName : r.assignee}`;
       });
       const summary = `📢 BÁO CÁO HỒ SƠ ĐẾN HẠN / QUÁ HẠN (${formatDateVN(offsetDateStr(0))}):\n\n` + lines.join('\n');
 
@@ -1652,7 +1817,7 @@
           }
         }
       } else {
-        showToast(`Đã copy danh sách ${urgentList.length} hồ sơ đến hạn! Bạn chỉ cần mở Zalo và nhấn Ctrl+V.`);
+        showToast(`Đã copy danh sách ${urgentList.length} hồ sơ đến hạn! Mở Zalo và nhấn Ctrl+V.`);
       }
     }
 
@@ -1676,6 +1841,7 @@
 
       const today = new Date();
       const dateLine = `ngày ${today.getDate()} tháng ${today.getMonth() + 1} năm ${today.getFullYear()}`;
+      const parcelText = `Tờ bản đồ số ${rec.sheetNo || '.....'}, Thửa đất số ${rec.parcelNo || '.....'}`;
       const headerQuocHieu = `
         <div style="text-align:center; font-weight:bold; margin-bottom:14pt;">
           <div>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
@@ -1697,7 +1863,7 @@
           <p>- Địa chỉ thường trú: ${rec.address}</p>
           <p><b>2. Thửa đất đăng ký biến động:</b></p>
           <p>- Vị trí thửa đất: <b>${rec.address}</b></p>
-          <p>- Số hiệu tờ bản đồ / thửa đất: <b>${rec.parcel || 'Tờ số ..... / Thửa số .....'}</b>; Diện tích: <b>${rec.area || '.....'} m²</b></p>
+          <p>- Thông tin thửa đất: <b>${parcelText}</b>; Diện tích: <b>${rec.area || '.....'} m²</b></p>
           <p><b>3. Nội dung đăng ký biến động:</b> ${rec.type} theo quy định của Luật Đất đai năm 2024.</p>
           <p><b>4. Giấy tờ nộp kèm theo đơn:</b> Bản gốc Giấy chứng nhận quyền sử dụng đất; Bản trích đo địa chính thửa đất (Mã hồ sơ: ${rec.code}); Căn cước công dân.</p>
           <p>Tôi xin cam đoan nội dung kê khai trên đơn là đúng sự thật và chịu trách nhiệm trước pháp luật.</p>
@@ -1714,7 +1880,7 @@
           <p>Hôm nay, ${dateLine}, tại Văn phòng Công chứng / UBND xã, chúng tôi gồm có:</p>
           <p><b>BÊN CHUYỂN NHƯỢNG (BÊN A):</b> Ông/Bà <b>${rec.owner.toUpperCase()}</b> — Số CCCD: ${rec.cccd || '....................'} — Địa chỉ: ${rec.address} — ĐT: ${rec.phone}.</p>
           <p><b>BÊN NHẬN CHUYỂN NHƯỢNG (BÊN B):</b> Ông/Bà .................................................. — Số CCCD: ............................ — Địa chỉ: ....................................................</p>
-          <p><b>Điều 1. Đối tượng của hợp đồng:</b> Bên A đồng ý chuyển nhượng cho Bên B quyền sử dụng thửa đất tại địa chỉ: <b>${rec.address}</b>, thuộc <b>${rec.parcel || 'Tờ ..... Thửa .....'}</b>, diện tích <b>${rec.area || '.....'} m²</b>.</p>
+          <p><b>Điều 1. Đối tượng của hợp đồng:</b> Bên A đồng ý chuyển nhượng cho Bên B quyền sử dụng thửa đất tại địa chỉ: <b>${rec.address}</b>, thuộc <b>${parcelText}</b>, diện tích <b>${rec.area || '.....'} m²</b>.</p>
           <p><b>Điều 2. Giá chuyển nhượng và phương thức thanh toán:</b> Giá chuyển nhượng theo thỏa thuận là .............................. đồng, thanh toán bằng tiền mặt hoặc chuyển khoản.</p>
           <p><b>Điều 3. Cam đoan của các bên:</b> Thửa đất không có tranh chấp, không bị kê biên để bảo đảm thi hành án.</p>
           <div style="margin-top:24pt; display:flex; justify-content:space-between; text-align:center;">
@@ -1730,7 +1896,7 @@
           <p>Hôm nay, ${dateLine}, những người thừa kế theo pháp luật của ông/bà ........................................ gồm:</p>
           <p>1. Ông/Bà <b>${rec.owner.toUpperCase()}</b> — CCCD: ${rec.cccd || '....................'} — Địa chỉ: ${rec.address}.</p>
           <p>2. Ông/Bà .................................................. — CCCD: ............................ — Địa chỉ: ....................................................</p>
-          <p><b>Nội dung thỏa thuận:</b> Thống nhất giao toàn bộ quyền sử dụng thửa đất tại <b>${rec.address}</b> (${rec.parcel || 'Tờ ..... Thửa .....'}, diện tích <b>${rec.area || '.....'} m²</b>) cho Ông/Bà <b>${rec.owner}</b> toàn quyền đứng tên trên Giấy chứng nhận quyền sử dụng đất.</p>
+          <p><b>Nội dung thỏa thuận:</b> Thống nhất giao toàn bộ quyền sử dụng thửa đất tại <b>${rec.address}</b> (<b>${parcelText}</b>, diện tích <b>${rec.area || '.....'} m²</b>) cho Ông/Bà <b>${rec.owner}</b> toàn quyền đứng tên trên Giấy chứng nhận quyền sử dụng đất.</p>
           <div style="margin-top:24pt; text-align:right; padding-right:20pt;">
             <b>NHỮNG NGƯỜI THỪA KẾ KÝ TÊN</b><br/><i>(Ký, điểm chỉ và ghi rõ họ tên)</i>
           </div>
@@ -1740,11 +1906,11 @@
           <div style="text-align:center; font-weight:bold; font-size:14pt; margin:12pt 0;">
             BIÊN BẢN XÁC ĐỊNH RANH GIỚI, MỐC GIỚI THỬA ĐẤT
           </div>
-          <p>Hôm nay, ${dateLine}, đơn vị đo đạc tiến hành đo đạc xác định ranh giới thửa đất của Ông/Bà <b>${rec.owner}</b> tại địa chỉ: <b>${rec.address}</b> (${rec.parcel || 'Tờ ..... Thửa .....'}, diện tích dự kiến <b>${rec.area || '.....'} m²</b>).</p>
+          <p>Hôm nay, ${dateLine}, đơn vị đo đạc tiến hành đo đạc xác định ranh giới thửa đất của Ông/Bà <b>${rec.owner}</b> tại địa chỉ: <b>${rec.address}</b> (<b>${parcelText}</b>, diện tích dự kiến <b>${rec.area || '.....'} m²</b>).</p>
           <p>Sau khi dẫn đạc ngoài thực địa cùng các chủ sử dụng đất liền kề, các bên thống nhất ranh giới sử dụng đất ổn định, không có tranh chấp:</p>
           <table border="1" cellspacing="0" cellpadding="6" style="width:100%; border-collapse:collapse; margin-top:10pt; font-size:12pt;">
             <tr style="font-weight:bold; text-align:center;">
-              <td>Hướng tiếp giáp</td><td>Họ tên chủ sử dụng đất liền kề</td><td>Tờ / Thửa liền kề</td><td>Chữ ký xác nhận</td>
+              <td>Hướng tiếp giáp</td><td>Họ tên chủ sử dụng đất liền kề</td><td>Số tờ / Số thửa liền kề</td><td>Chữ ký xác nhận</td>
             </tr>
             <tr><td>Phía Bắc</td><td>........................................</td><td>....................</td><td style="height:28pt;"></td></tr>
             <tr><td>Phía Nam</td><td>........................................</td><td>....................</td><td style="height:28pt;"></td></tr>
@@ -1764,7 +1930,7 @@
           <p style="text-align:center;"><b>Mã số hồ sơ: ${rec.code}</b></p>
           <p>- Đã tiếp nhận hồ sơ của Ông/Bà: <b>${rec.owner}</b> — Điện thoại: <b>${rec.phone}</b></p>
           <p>- Nội dung yêu cầu giải quyết: <b>${rec.type}</b></p>
-          <p>- Địa chỉ thửa đất: <b>${rec.address}</b> (${rec.parcel || ''})</p>
+          <p>- Địa chỉ thửa đất: <b>${rec.address}</b> (<b>${parcelText}</b>)</p>
           <p>- Ngày nhận hồ sơ: <b>${formatDateVN(rec.receiveDate)}</b></p>
           <p>- Ngày hẹn trả kết quả dự kiến: <b>${formatDateVN(rec.dueDate)}</b></p>
           <p>- Tổng chi phí dịch vụ: <b>${formatMoney(rec.totalFee)} VNĐ</b> (Đã tạm ứng: <b>${formatMoney(rec.paidFee)} VNĐ</b>).</p>
@@ -1796,98 +1962,256 @@
       showToast('Đã tải tệp Word (.doc) chuẩn khổ A4!');
     }
 
-    // CLOUD, GOOGLE APPS SCRIPT & DEPLOY
-    const GAS_SOURCE_CODE = `// Google Apps Script Web App cho GeoTask Pro
-// Triển khai: Deploy -> New deployment -> Web app (Execute as: Me, Who has access: Anyone)
+    // TWO-WAY GOOGLE SHEETS & GOOGLE DRIVE SYNC
+    function extractDriveFolderId(url) {
+      if (!url) return DEFAULT_DRIVE_FOLDER_ID;
+      const m = url.match(/folders\/([a-zA-Z0-9_-]+)/);
+      return m ? m[1] : DEFAULT_DRIVE_FOLDER_ID;
+    }
 
-function doGet(e) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sheet = ss.getSheetByName('HoSoDatDai');
+    function extractSheetId(url) {
+      if (!url) return DEFAULT_SHEET_ID;
+      const m = url.match(/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
+      return m ? m[1] : DEFAULT_SHEET_ID;
+    }
+
+    const GAS_SOURCE_CODE = `// Google Apps Script Đồng bộ 2 chiều cho GeoTask Pro
+// Bảng tính: https://docs.google.com/spreadsheets/d/140-ZQ-Fv4p8hnSiO0egKaraYOvwcZ1Cd/edit
+// Thư mục Drive gốc: https://drive.google.com/drive/folders/13o40Ox6mcWQuzK3YCjXRhgwL6eCb2Y-S
+
+const DEFAULT_SHEET_ID = '140-ZQ-Fv4p8hnSiO0egKaraYOvwcZ1Cd';
+const DEFAULT_FOLDER_ID = '13o40Ox6mcWQuzK3YCjXRhgwL6eCb2Y-S';
+
+function getOrCreateDataSheet(ss) {
+  let sheet = ss.getSheetByName('GeoTask_Sync');
   if (!sheet) {
-    sheet = ss.insertSheet('HoSoDatDai');
-    sheet.appendRow(['JSON_DATA', 'UpdatedAt']);
+    sheet = ss.insertSheet('GeoTask_Sync');
+    sheet.appendRow([
+      'Mã hồ sơ', 'Thủ tục', 'Chủ sử dụng đất', 'SĐT', 'CCCD',
+      'Địa chỉ', 'Số tờ', 'Số thửa', 'Diện tích', 'Ngày nhận',
+      'Hạn trả KQ', 'Bước xử lý', 'Cán bộ PT', 'CTV',
+      'Tổng phí', 'Đã thu', 'Link Drive', 'JSON_RAW'
+    ]);
   }
-  const lastRow = sheet.getLastRow();
-  if (lastRow >= 2) {
-    const raw = sheet.getRange(lastRow, 1).getValue();
-    return ContentService.createTextOutput(raw).setMimeType(ContentService.MimeType.JSON);
-  }
-  return ContentService.createTextOutput(JSON.stringify({ records: [] })).setMimeType(ContentService.MimeType.JSON);
+  return sheet;
 }
 
+// Kéo dữ liệu 2 chiều từ Google Sheets về Web App
+function doGet(e) {
+  const ss = SpreadsheetApp.openById(DEFAULT_SHEET_ID);
+  const sheet = getOrCreateDataSheet(ss);
+  const lastRow = sheet.getLastRow();
+  const records = [];
+  if (lastRow >= 2) {
+    const rows = sheet.getRange(2, 1, lastRow - 1, 18).getValues();
+    rows.forEach(r => {
+      if (!r[0]) return;
+      let baseObj = {};
+      try { if (r[17]) baseObj = JSON.parse(r[17]); } catch (err) {}
+      records.push({
+        id: baseObj.id || ('rec-' + r[0]),
+        code: String(r[0]),
+        type: String(r[1] || ''),
+        owner: String(r[2] || ''),
+        phone: String(r[3] || ''),
+        cccd: String(r[4] || ''),
+        address: String(r[5] || ''),
+        sheetNo: String(r[6] || ''),
+        parcelNo: String(r[7] || ''),
+        area: String(r[8] || ''),
+        receiveDate: formatIsoDate(r[9]),
+        dueDate: formatIsoDate(r[10]),
+        stage: String(r[11] || '1. Tiếp nhận & Kiểm tra pháp lý'),
+        assignee: String(r[12] || 'trung'),
+        ctv: String(r[13] || ''),
+        totalFee: Number(r[14] || 0),
+        paidFee: Number(r[15] || 0),
+        drive: baseObj.drive || { parentName: String(r[0]), url: String(r[16] || ''), subfolders: [], files: [] },
+        notes: baseObj.notes || [],
+        history: baseObj.history || []
+      });
+    });
+  }
+  return ContentService.createTextOutput(JSON.stringify({ ok: true, records }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function formatIsoDate(val) {
+  if (!val) return '';
+  if (val instanceof Date) return Utilities.formatDate(val, 'GMT+7', 'yyyy-MM-dd');
+  return String(val).slice(0, 10);
+}
+
+// Nhận dữ liệu từ Web App: Tạo thư mục Drive, Upload giấy tờ, Ghi/Xóa dòng Sheets
 function doPost(e) {
   const data = JSON.parse(e.postData.contents);
-  if (data.action === 'createRecordFolder') {
-    const root = data.rootFolderId ? DriveApp.getFolderById(data.rootFolderId) : DriveApp.getRootFolder();
-    const parentName = data.record.drive.parentName;
-    const parentFolder = root.createFolder(parentName);
-    (data.record.drive.subfolders || []).forEach(sub => parentFolder.createFolder(sub));
-    return ContentService.createTextOutput(JSON.stringify({
-      ok: true,
-      folderUrl: parentFolder.getUrl()
-    })).setMimeType(ContentService.MimeType.JSON);
+  const rootId = data.rootFolderId || DEFAULT_FOLDER_ID;
+  const sheetId = data.sheetId || DEFAULT_SHEET_ID;
+  const ss = SpreadsheetApp.openById(sheetId);
+  const sheet = getOrCreateDataSheet(ss);
+
+  if (data.action === 'createRecordAndFolder' || data.action === 'upsertRecord') {
+    const rec = data.record;
+    const rootFolder = DriveApp.getFolderById(rootId);
+    const parentName = rec.drive.parentName;
+    const existing = rootFolder.getFoldersByName(parentName);
+    const parentFolder = existing.hasNext() ? existing.next() : rootFolder.createFolder(parentName);
+
+    (rec.drive.subfolders || []).forEach(sub => {
+      if (!parentFolder.getFoldersByName(sub).hasNext()) {
+        parentFolder.createFolder(sub);
+      }
+    });
+
+    if (Array.isArray(data.files)) {
+      data.files.forEach(f => {
+        const subIt = parentFolder.getFoldersByName(f.subfolder);
+        const target = subIt.hasNext() ? subIt.next() : parentFolder;
+        const blob = Utilities.newBlob(Utilities.base64Decode(f.base64Data), f.mimeType, f.fileName);
+        target.createFile(blob);
+      });
+    }
+
+    rec.drive.url = parentFolder.getUrl();
+    upsertRowInSheet(sheet, rec);
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, folderUrl: parentFolder.getUrl() }))
+      .setMimeType(ContentService.MimeType.JSON);
   }
+
   if (data.action === 'uploadFile') {
-    const folders = DriveApp.getFoldersByName(data.folderName);
-    const parentFolder = folders.hasNext() ? folders.next() : DriveApp.getRootFolder();
+    const rootFolder = DriveApp.getFolderById(rootId);
+    const folders = rootFolder.getFoldersByName(data.folderName);
+    const parentFolder = folders.hasNext() ? folders.next() : rootFolder.createFolder(data.folderName);
     const subs = parentFolder.getFoldersByName(data.subfolder);
-    const targetFolder = subs.hasNext() ? subs.next() : parentFolder;
+    const targetFolder = subs.hasNext() ? subs.next() : parentFolder.createFolder(data.subfolder);
     const blob = Utilities.newBlob(Utilities.base64Decode(data.base64Data), data.mimeType, data.fileName);
     const created = targetFolder.createFile(blob);
-    return ContentService.createTextOutput(JSON.stringify({
-      ok: true,
-      fileUrl: created.getUrl()
-    })).setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, fileUrl: created.getUrl() }))
+      .setMimeType(ContentService.MimeType.JSON);
   }
+
+  if (data.action === 'deleteRecord') {
+    const lastRow = sheet.getLastRow();
+    for (let r = lastRow; r >= 2; r--) {
+      if (String(sheet.getRange(r, 1).getValue()) === String(data.code)) {
+        sheet.deleteRow(r);
+      }
+    }
+    return ContentService.createTextOutput(JSON.stringify({ ok: true }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
   if (data.action === 'syncAll') {
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    let sheet = ss.getSheetByName('HoSoDatDai') || ss.insertSheet('HoSoDatDai');
-    sheet.clear();
-    sheet.appendRow(['JSON_DATA', 'UpdatedAt']);
-    sheet.appendRow([JSON.stringify({ records: data.records }), new Date().toISOString()]);
-    return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+    (data.records || []).forEach(rec => upsertRowInSheet(sheet, rec));
+    return ContentService.createTextOutput(JSON.stringify({ ok: true }))
+      .setMimeType(ContentService.MimeType.JSON);
   }
-  return ContentService.createTextOutput(JSON.stringify({ ok: false })).setMimeType(ContentService.MimeType.JSON);
+
+  return ContentService.createTextOutput(JSON.stringify({ ok: false }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function upsertRowInSheet(sheet, rec) {
+  const rowVals = [
+    rec.code, rec.type, rec.owner, rec.phone, rec.cccd || '',
+    rec.address, rec.sheetNo || '', rec.parcelNo || '', rec.area || '',
+    rec.receiveDate, rec.dueDate, rec.stage, rec.assignee, rec.ctv || '',
+    rec.totalFee || 0, rec.paidFee || 0, (rec.drive && rec.drive.url) || '',
+    JSON.stringify(rec)
+  ];
+  const lastRow = sheet.getLastRow();
+  for (let r = 2; r <= lastRow; r++) {
+    if (String(sheet.getRange(r, 1).getValue()) === String(rec.code)) {
+      sheet.getRange(r, 1, 1, rowVals.length).setValues([rowVals]);
+      return;
+    }
+  }
+  sheet.appendRow(rowVals);
 }`;
 
     function loadCloudConfigToInputs() {
+      document.getElementById('cfg-sheet-url').value = state.config.sheetUrl || DEFAULT_SHEET_URL;
+      document.getElementById('cfg-drive-folder-url').value = state.config.driveFolderUrl || DEFAULT_DRIVE_FOLDER_URL;
       document.getElementById('cfg-gas-url').value = state.config.gasUrl || '';
-      document.getElementById('cfg-drive-folder-id').value = state.config.driveFolderId || '';
       document.getElementById('cfg-zalo-webhook').value = state.config.zaloWebhook || '';
       document.getElementById('gas-code-box').textContent = GAS_SOURCE_CODE;
       const badge = document.getElementById('cloud-status-badge');
       if (state.config.gasUrl) {
-        badge.textContent = 'Cloud Connected';
+        badge.textContent = 'Đồng bộ 2 chiều ON';
         badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 font-medium';
       } else {
-        badge.textContent = 'Local Mode';
+        badge.textContent = 'Chờ nối GAS';
         badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 font-medium';
       }
     }
 
     function saveCloudConfig() {
+      state.config.sheetUrl = document.getElementById('cfg-sheet-url').value.trim() || DEFAULT_SHEET_URL;
+      state.config.driveFolderUrl = document.getElementById('cfg-drive-folder-url').value.trim() || DEFAULT_DRIVE_FOLDER_URL;
       state.config.gasUrl = document.getElementById('cfg-gas-url').value.trim();
-      state.config.driveFolderId = document.getElementById('cfg-drive-folder-id').value.trim();
       state.config.zaloWebhook = document.getElementById('cfg-zalo-webhook').value.trim();
       saveAllState();
       loadCloudConfigToInputs();
-      showToast('Đã lưu cấu hình Cloud Drive & Zalo!');
+      showToast('Đã lưu cấu hình Google Sheets, Drive & Zalo!');
     }
 
-    async function syncFromCloud() {
+    async function pushToGoogleSheets(silent = false) {
       if (!state.config.gasUrl) {
-        showToast('Đang ở chế độ Local (Chưa cấu hình URL Google Apps Script).');
+        if (!silent) showToast('Vào tab "Sheets, Drive & Zalo" để dán URL Apps Script kích hoạt đồng bộ 2 chiều.');
         return;
       }
       try {
         await fetch(state.config.gasUrl, {
           method: 'POST',
-          body: JSON.stringify({ action: 'syncAll', records: state.records })
+          body: JSON.stringify({
+            action: 'syncAll',
+            sheetId: extractSheetId(state.config.sheetUrl),
+            rootFolderId: extractDriveFolderId(state.config.driveFolderUrl),
+            records: state.records
+          })
         });
-        showToast('Đã đồng bộ dữ liệu lên Google Sheets thành công!');
+        if (!silent) {
+          pushSystemLog('Đẩy toàn bộ dữ liệu lên Google Sheets thành công.');
+          showToast('Đã đẩy dữ liệu lên Google Sheets thành công!');
+        }
       } catch (err) {
-        showToast('Không thể kết nối Apps Script. Hãy kiểm tra quyền truy cập Anyone.');
+        if (!silent) showToast('Không kết nối được Apps Script. Kiểm tra lại quyền Anyone.');
       }
+    }
+
+    async function pullFromGoogleSheets() {
+      if (!state.config.gasUrl) {
+        showToast('Chưa cấu hình URL Web App Apps Script. Vào tab "Sheets, Drive & Zalo" để thiết lập.');
+        return;
+      }
+      try {
+        const resp = await fetch(state.config.gasUrl);
+        const data = await resp.json();
+        if (data && Array.isArray(data.records)) {
+          const map = new Map(state.records.map(r => [r.code, r]));
+          data.records.forEach(remoteRec => {
+            if (remoteRec.code) map.set(remoteRec.code, remoteRec);
+          });
+          state.records = Array.from(map.values());
+          saveAllState();
+          populateSelectOptions();
+          renderRecords();
+          pushSystemLog(`Kéo dữ liệu 2 chiều từ Google Sheets (${data.records.length} hồ sơ).`);
+          showToast(`Đã đồng bộ ${data.records.length} hồ sơ từ Google Sheets về phần mềm!`);
+        }
+      } catch (err) {
+        showToast('Lỗi khi kéo dữ liệu từ Google Sheets. Hãy kiểm tra URL Web App.');
+      }
+    }
+
+    async function syncTwoWay() {
+      if (!state.config.gasUrl) {
+        switchMainTab('cloud');
+        showToast('Hãy dán URL Web App Apps Script để bật đồng bộ 2 chiều!');
+        return;
+      }
+      await pushToGoogleSheets(true);
+      await pullFromGoogleSheets();
     }
 
     function copyGasCode() {
