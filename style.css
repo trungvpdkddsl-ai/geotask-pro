@@ -1,4 +1,64 @@
-/* Tùy chỉnh thanh cuộn gọn gàng */
+body {
+  font-family: 'Inter', sans-serif;
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+.tab-active {
+  background-color: #0f766e;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(15, 118, 110, 0.25);
+}
+
+/* Làm nổi bật dòng/thẻ hồ sơ khi có ghi chú được ghim */
+.record-row-pinned {
+  background-color: #fffbeb !important;
+  border-left: 4px solid #f59e0b !important;
+}
+
+.record-row-pinned:hover {
+  background-color: #fef3c7 !important;
+}
+
+.record-card-pinned {
+  background-color: #fffbeb !important;
+  border: 2px solid #f59e0b !important;
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.15) !important;
+}
+
+/* Khổ giấy in A4 cho trình soạn thảo biểu mẫu */
+.a4-paper {
+  width: 210mm;
+  min-height: 297mm;
+  padding: 20mm 15mm 20mm 25mm;
+  margin: 0 auto;
+  background: #ffffff;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  font-family: "Times New Roman", Times, serif;
+  font-size: 13pt;
+  line-height: 1.5;
+  color: #000;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #a4-editor-area,
+  #a4-editor-area * {
+    visibility: visible;
+  }
+  #a4-editor-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    box-shadow: none;
+    margin: 0;
+    padding: 0;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -8,35 +68,8 @@
 }
 ::-webkit-scrollbar-thumb {
   background: #cbd5e1;
-  border-radius: 4px;
+  border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
-}
-
-/* Nút lọc trạng thái */
-.filter-btn {
-  background-color: #f1f5f9;
-  color: #475569;
-  transition: all 0.15s ease;
-}
-.filter-btn:hover {
-  background-color: #e2e8f0;
-}
-.filter-btn.active {
-  background-color: #047857;
-  color: #ffffff;
-}
-
-/* Hiệu ứng làm nổi bật thẻ hồ sơ khi có ghi chú được ghim */
-.record-pinned {
-  background-color: #fffbeb !important;
-  border-color: #f59e0b !important;
-  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25), 0 4px 6px -1px rgba(0, 0, 0, 0.08);
-}
-
-/* Hiệu ứng ghi chú được ghim bên trong chi tiết */
-.note-pinned {
-  background-color: #fef3c7;
-  border-color: #f59e0b;
 }

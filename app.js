@@ -1,383 +1,1324 @@
-let records = loadRecords();
-let currentFilter = 'ALL';
-let activeRecordId = null;
+let state = {
+  users: [],
+  records: [],
+  logs: [],
+  config: {
+    driveFolderUrl: DEFAULT_DRIVE_FOLDER_URL,
+    gasUrl: '',
+    zaloWebhook: ''
+  },
+  currentUser: null,
+  quickFilter: 'all',
+  viewMode: 'table',
+  activeDetailId: null
+};
 
-// Khởi tạo khi tải trang
-document.addEventListener('DOMContentLoaded', () => {
-  renderRecordList();
-});
+function loadAllState() {
+  try {
+    const savedUsers = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS));
+    state.users = (Array.isArray(savedUsers) && savedUsers.length > 0) ? savedUsers : DEFAULT_USERS;
+    if (!savedUsers) localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(state.users));
 
-// Chuyển tab lọc
-function setFilter(filterName) {
-  currentFilter = filterName;
-  document.querySelectorAll('.filter-btn').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.filter === filterName);
+    const savedRecords = JSON.parse(localStorage.getItem(STORAGE_KEYS.RECORDS));
+    state.records = (Array.isArray(savedRecords) && savedRecords.length > 0) ? savedRecords : getSeedRecords();
+    if (!savedRecords) localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(state.records));
+
+    const savedLogs = JSON.parse(localStorage.getItem(STORAGE_KEYS.LOGS));
+    state.logs = Array.isArray(savedLogs) ? savedLogs : [
+      { time: new Date().toLocaleString('vi-VN'), user: 'Hệ thống', text: 'Khởi tạo dữ liệu GeoTask Pro v2.3.' }
+    ];
+
+    const savedConfig = JSON.parse(localStorage.getItem(STORAGE_KEYS.CONFIG));
+    if (savedConfig) {
+      state.config = {
+        ...state.config,
+        ...savedConfig,
+        driveFolderUrl: savedConfig.driveFolderUrl || DEFAULT_DRIVE_FOLDER_URL
+      };
+    }
+
+    const savedSession = JSON.parse(localStorage.getItem(STORAGE_KEYS.SESSION));
+    if (savedSession && savedSession.username) {
+      const found = state.users.find(u => u.username === savedSession.username);
+      if (found) state.currentUser = found;
+    }
+  } catch (e) {
+    state.users = DEFAULT_USERS;
+    state.records = getSeedRecords();
+  }
+}
+
+function saveAllState() {
+  localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(state.users));
+  localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(state.records));
+  localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(state.logs));
+  localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(state.config));
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3400);
+}
+
+function pushSystemLog(text) {
+  state.logs.unshift({
+    time: new Date().toLocaleString('vi-VN'),
+    user: state.currentUser ? state.currentUser.fullName : 'Hệ thống',
+    text
   });
-  renderRecordList();
+  if (state.logs.length > 250) state.logs.length = 250;
+  saveAllState();
 }
 
-// Cập nhật số lượng trên các nút lọc
-function updateFilterCounts() {
-  const pinnedCount = records.filter((r) => r.notes && r.notes.some((n) => n.pinned)).length;
-  const urgentCount = records.filter((r) => calculateDaysLeft(r.deadline).days <= 6).length;
-  const completedCount = records.filter((r) => r.currentStep === 5).length;
-
-  document.querySelector('[data-filter="ALL"]').textContent = `Tất cả (${records.length})`;
-  document.querySelector('[data-filter="PINNED"]').textContent = `📌 Nổi bật (${pinnedCount})`;
-  document.querySelector('[data-filter="URGENT"]').textContent = `⏰ Sắp / Quá hạn (${urgentCount})`;
-  document.querySelector('[data-filter="COMPLETED"]').textContent = `✅ Hoàn thành (${completedCount})`;
+function isAdminUser() {
+  return state.currentUser && state.currentUser.role === 'admin';
 }
 
-// Render danh sách hồ sơ ngoài màn hình chính
-function renderRecordList() {
-  updateFilterCounts();
-  const keyword = document.getElementById('searchInput').value.trim().toLowerCase();
-  const container = document.getElementById('recordList');
+function hasPinnedNotes(rec) {
+  return Array.isArray(rec.notes) && rec.notes.some(n => n.pinned);
+}
 
-  // Lọc và đẩy hồ sơ có ghim lên trên cùng
-  const filtered = records
-    .filter((rec) => {
-      const hasPinned = rec.notes && rec.notes.some((n) => n.pinned);
-      const dInfo = calculateDaysLeft(rec.deadline);
+// AUTHENTICATION
+function renderQuickLoginButtons() {
+  const box = document.getElementById('quick-login-buttons');
+  if (!box) return;
+  box.innerHTML = state.users.map(u => `
+    <button type="button" onclick="quickLogin('${u.username}')" class="text-left p-2 rounded-lg border border-slate-200 hover:border-teal-600 hover:bg-teal-50/60 transition cursor-pointer">
+      <div class="text-xs font-bold text-slate-800 truncate">${u.fullName}</div>
+      <div class="text-[10px] text-slate-500">${ROLE_LABELS[u.role] || u.role}</div>
+    </button>
+  `).join('');
+}
 
-      if (currentFilter === 'PINNED' && !hasPinned) return false;
-      if (currentFilter === 'URGENT' && dInfo.days > 6) return false;
-      if (currentFilter === 'COMPLETED' && rec.currentStep !== 5) return false;
+function quickLogin(username) {
+  const user = state.users.find(u => u.username === username);
+  if (!user) return;
+  document.getElementById('login-username').value = user.username;
+  document.getElementById('login-password').value = user.password;
+  completeLogin(user);
+}
 
-      if (!keyword) return true;
-      return (
-        rec.id.toLowerCase().includes(keyword) ||
-        rec.ownerName.toLowerCase().includes(keyword) ||
-        rec.address.toLowerCase().includes(keyword) ||
-        rec.title.toLowerCase().includes(keyword)
-      );
-    })
-    .sort((a, b) => {
-      const aPin = a.notes && a.notes.some((n) => n.pinned) ? 1 : 0;
-      const bPin = b.notes && b.notes.some((n) => n.pinned) ? 1 : 0;
-      return bPin - aPin;
-    });
+function completeLogin(user) {
+  state.currentUser = user;
+  localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify({ username: user.username }));
+  document.getElementById('login-screen').classList.add('hidden');
+  document.getElementById('app-shell').classList.remove('hidden');
+  document.getElementById('current-user-name').textContent = user.fullName;
+  document.getElementById('current-user-role').textContent = ROLE_LABELS[user.role] || user.role;
 
-  if (filtered.length === 0) {
-    container.innerHTML = `<div class="bg-white rounded-xl p-10 text-center border border-slate-200 text-slate-500 text-sm">Không tìm thấy hồ sơ nào phù hợp.</div>`;
+  document.querySelectorAll('.admin-only').forEach(el => {
+    el.classList.toggle('hidden', user.role !== 'admin');
+  });
+  document.querySelectorAll('.finance-col').forEach(el => {
+    el.classList.toggle('hidden', user.role === 'ctv');
+  });
+
+  populateSelectOptions();
+  loadCloudConfigToInputs();
+  renderRecords();
+  renderUsersList();
+  renderSystemLogs();
+  if (window.lucide) lucide.createIcons();
+}
+
+function logout() {
+  state.currentUser = null;
+  localStorage.removeItem(STORAGE_KEYS.SESSION);
+  document.getElementById('app-shell').classList.add('hidden');
+  document.getElementById('login-screen').classList.remove('hidden');
+}
+
+document.getElementById('login-form').addEventListener('submit', function(e) {
+  e.preventDefault();
+  const uname = document.getElementById('login-username').value.trim().toLowerCase();
+  const pwd = document.getElementById('login-password').value;
+  const errBox = document.getElementById('login-error');
+  const found = state.users.find(u => u.username.toLowerCase() === uname && u.password === pwd);
+  if (!found) {
+    errBox.textContent = 'Sai tên đăng nhập hoặc mật khẩu. Mật khẩu mặc định là 123456.';
+    errBox.classList.remove('hidden');
     return;
   }
+  errBox.classList.add('hidden');
+  completeLogin(found);
+});
 
-  container.innerHTML = filtered
-    .map((rec) => {
-      const pinnedNotes = (rec.notes || []).filter((n) => n.pinned);
-      const isHighlighted = pinnedNotes.length > 0;
-      const dInfo = calculateDaysLeft(rec.deadline);
-      const stepObj = WORKFLOW_STEPS.find((s) => s.step === rec.currentStep);
+// DEADLINE CALCULATION
+function getDeadlineMeta(rec) {
+  if (rec.stage === WORKFLOW_STAGES[4]) {
+    return { status: 'completed', diff: 999, label: 'Đã trả kết quả', badgeClass: 'bg-emerald-100 text-emerald-800 border border-emerald-200' };
+  }
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const due = new Date(rec.dueDate + 'T00:00:00');
+  const diff = Math.round((due - today) / (1000 * 60 * 60 * 24));
+  if (diff < 0) {
+    return { status: 'overdue', diff, label: `Quá hạn ${Math.abs(diff)} ngày`, badgeClass: 'bg-rose-100 text-rose-800 border border-rose-300 font-bold' };
+  }
+  if (diff === 0) {
+    return { status: 'due_soon', diff: 0, label: 'Hạn hôm nay!', badgeClass: 'bg-amber-100 text-amber-900 border border-amber-300 font-bold' };
+  }
+  if (diff <= 3) {
+    return { status: 'due_soon', diff, label: `Còn ${diff} ngày`, badgeClass: 'bg-amber-50 text-amber-800 border border-amber-200 font-semibold' };
+  }
+  return { status: 'in_progress', diff, label: `Còn ${diff} ngày`, badgeClass: 'bg-sky-50 text-sky-800 border border-sky-200' };
+}
+
+function getVisibleRecords() {
+  if (!state.currentUser) return [];
+  if (state.currentUser.role === 'ctv') {
+    return state.records.filter(r =>
+      (r.ctv && r.ctv.toLowerCase().includes(state.currentUser.fullName.toLowerCase())) ||
+      r.assignee === state.currentUser.username
+    );
+  }
+  return state.records;
+}
+
+function setQuickFilter(filterKey) {
+  state.quickFilter = filterKey;
+  document.querySelectorAll('.kpi-card').forEach(btn => {
+    btn.classList.remove('border-2', 'border-teal-600');
+    btn.classList.add('border', 'border-slate-200');
+  });
+  const activeKey = filterKey === 'urgent' ? 'overdue' : filterKey;
+  const activeBtn = document.getElementById('kpi-' + activeKey);
+  if (activeBtn) {
+    activeBtn.classList.remove('border', 'border-slate-200');
+    activeBtn.classList.add('border-2', 'border-teal-600');
+  }
+  renderRecords();
+}
+
+function switchViewMode(mode) {
+  state.viewMode = mode;
+  document.getElementById('btn-view-table').className = mode === 'table'
+    ? 'px-2.5 py-2 bg-slate-800 text-white cursor-pointer'
+    : 'px-2.5 py-2 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer';
+  document.getElementById('btn-view-timeline').className = mode === 'timeline'
+    ? 'px-2.5 py-2 bg-slate-800 text-white cursor-pointer'
+    : 'px-2.5 py-2 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer';
+  document.getElementById('view-table-container').classList.toggle('hidden', mode !== 'table');
+  document.getElementById('view-timeline-container').classList.toggle('hidden', mode !== 'timeline');
+  renderRecords();
+}
+
+function renderRecords() {
+  const visible = getVisibleRecords();
+  let cOverdue = 0, cDueSoon = 0, cProgress = 0, cCompleted = 0, cPinned = 0;
+
+  visible.forEach(r => {
+    if (hasPinnedNotes(r)) cPinned++;
+    const meta = getDeadlineMeta(r);
+    if (meta.status === 'completed') cCompleted++;
+    else if (meta.status === 'overdue') { cOverdue++; cProgress++; }
+    else if (meta.status === 'due_soon') { cDueSoon++; cProgress++; }
+    else cProgress++;
+  });
+
+  document.getElementById('stat-total').textContent = visible.length;
+  document.getElementById('stat-pinned').textContent = cPinned;
+  document.getElementById('stat-pinned-top').textContent = cPinned;
+  document.getElementById('stat-overdue').textContent = cOverdue;
+  document.getElementById('stat-due-soon').textContent = cDueSoon;
+  document.getElementById('stat-progress').textContent = cProgress;
+  document.getElementById('stat-completed').textContent = cCompleted;
+
+  const banner = document.getElementById('urgent-banner');
+  if (cOverdue > 0 || cDueSoon > 0) {
+    banner.classList.remove('hidden');
+    document.getElementById('urgent-banner-desc').textContent = `Hiện có ${cOverdue} hồ sơ quá hạn và ${cDueSoon} hồ sơ sắp đến hạn trong 3 ngày tới.`;
+  } else {
+    banner.classList.add('hidden');
+  }
+
+  const q = document.getElementById('search-input').value.trim().toLowerCase();
+  const fAssignee = document.getElementById('filter-assignee').value;
+  const fType = document.getElementById('filter-type').value;
+
+  const filtered = visible.filter(r => {
+    const meta = getDeadlineMeta(r);
+    if (state.quickFilter === 'pinned' && !hasPinnedNotes(r)) return false;
+    if (state.quickFilter === 'overdue' && meta.status !== 'overdue') return false;
+    if (state.quickFilter === 'due_soon' && meta.status !== 'due_soon') return false;
+    if (state.quickFilter === 'urgent' && meta.status !== 'overdue' && meta.status !== 'due_soon') return false;
+    if (state.quickFilter === 'in_progress' && meta.status === 'completed') return false;
+    if (state.quickFilter === 'completed' && meta.status !== 'completed') return false;
+    if (fAssignee && r.assignee !== fAssignee) return false;
+    if (fType && r.type !== fType) return false;
+    if (q) {
+      const hay = `${r.code} ${r.owner} ${r.phone} ${r.address} ${r.sheetNo || ''} ${r.parcelNo || ''} ${r.type}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  }).sort((a, b) => {
+    // Ưu tiên đẩy hồ sơ có ghim nổi bật lên đầu danh sách, sau đó sắp theo hạn xử lý
+    const pinDiff = (hasPinnedNotes(b) ? 1 : 0) - (hasPinnedNotes(a) ? 1 : 0);
+    if (pinDiff !== 0) return pinDiff;
+    return getDeadlineMeta(a).diff - getDeadlineMeta(b).diff;
+  });
+
+  const tbody = document.getElementById('records-tbody');
+  const empty = document.getElementById('empty-state');
+  const isCtv = state.currentUser && state.currentUser.role === 'ctv';
+  const canDelete = isAdminUser();
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = '';
+    empty.classList.remove('hidden');
+  } else {
+    empty.classList.add('hidden');
+    tbody.innerHTML = filtered.map(r => {
+      const meta = getDeadlineMeta(r);
+      const staffObj = state.users.find(u => u.username === r.assignee);
+      const staffName = staffObj ? staffObj.fullName : r.assignee;
+      const pinnedNotes = (r.notes || []).filter(n => n.pinned);
+      const isPinnedRecord = pinnedNotes.length > 0;
+      const displayNote = pinnedNotes[0] || (r.notes || [])[0];
+      const remainFee = Math.max(0, (Number(r.totalFee) || 0) - (Number(r.paidFee) || 0));
+      const driveUrl = (r.drive && r.drive.url) ? r.drive.url : DEFAULT_DRIVE_FOLDER_URL;
+      const docCount = (r.drive && r.drive.files) ? r.drive.files.length : 0;
 
       return `
-        <div onclick="openDetailModal('${rec.id}')" class="cursor-pointer bg-white rounded-xl p-4 border border-slate-200 hover:border-emerald-500 transition-all shadow-sm ${isHighlighted ? 'record-pinned' : ''}">
-          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div class="space-y-1.5">
-              <div class="flex flex-wrap items-center gap-2">
-                ${
-                  isHighlighted
-                    ? `<span class="bg-amber-500 text-white text-xs font-bold px-2.5 py-0.5 rounded-full">📌 NỔI BẬT (${pinnedNotes.length} ghim)</span>`
-                    : ''
-                }
-                <span class="bg-emerald-700 text-white text-xs font-bold px-2.5 py-0.5 rounded-md">${rec.id}</span>
-                <span class="text-xs font-semibold px-2.5 py-0.5 rounded-md ${dInfo.badgeClass}">
-                  Hạn: ${formatDateVN(rec.deadline)} (${dInfo.text})
-                </span>
-              </div>
-
-              <h2 class="font-bold text-slate-900 text-base">
-                ${rec.title} — <span class="text-emerald-800">${rec.ownerName}</span>
-              </h2>
-
-              <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
-                <span>📍 ${rec.address}</span>
-                <span>Tờ: <b>${rec.sheetNumber}</b> | Thửa: <b>${rec.parcelNumber}</b> (${rec.area} m²)</span>
-                <span class="text-emerald-700 font-semibold">${stepObj ? stepObj.label : ''}</span>
-              </div>
+        <tr class="hover:bg-slate-50/90 transition ${isPinnedRecord ? 'record-row-pinned' : ''}">
+          <td class="py-3 px-3.5 align-top">
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${isPinnedRecord ? `<span class="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-white shadow-2xs">📌 NỔI BẬT</span>` : ''}
+              <button onclick="openDetailModal('${r.id}')" class="font-mono font-bold text-teal-800 hover:underline cursor-pointer">${r.code}</button>
+              <a href="${driveUrl}" target="_blank" title="Mở thư mục Google Drive" class="text-slate-400 hover:text-teal-600"><i data-lucide="folder-open" class="w-3.5 h-3.5"></i></a>
+              ${docCount > 0 ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-teal-50 text-teal-700 border border-teal-200 font-semibold">${docCount} file</span>` : ''}
             </div>
-
-            <div class="flex items-center justify-between lg:justify-end gap-3">
-              ${
-                isHighlighted
-                  ? `<div class="bg-white/95 border border-amber-300 rounded-lg px-3 py-2 max-w-md">
-                      <p class="text-[11px] font-bold text-amber-800 uppercase">📌 ${pinnedNotes[0].category}:</p>
-                      <p class="text-xs text-slate-800 line-clamp-1">${pinnedNotes[0].content}</p>
-                    </div>`
-                  : ''
-              }
-              <span class="text-slate-400 font-bold text-lg">&rsaquo;</span>
+            <div class="font-semibold text-slate-700 mt-0.5">${r.type}</div>
+            ${displayNote ? `<div class="mt-1 inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded ${displayNote.pinned ? 'bg-amber-200/80 text-amber-950 border border-amber-400 font-semibold' : 'bg-slate-100 text-slate-700 border border-slate-200'} max-w-[240px] truncate" title="${displayNote.text}"><i data-lucide="pin" class="w-2.5 h-2.5 shrink-0"></i> ${displayNote.text}</div>` : ''}
+          </td>
+          <td class="py-3 px-3.5 align-top">
+            <div class="font-bold text-slate-800">${r.owner}</div>
+            <div class="text-[11px] text-slate-500">${r.phone} • DT: ${r.area || '0'} m²</div>
+            <div class="text-[11px] text-slate-500">${r.address}</div>
+          </td>
+          <td class="py-3 px-3.5 align-top text-center">
+            <span class="inline-block font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-800">${r.sheetNo || '---'}</span>
+          </td>
+          <td class="py-3 px-3.5 align-top text-center">
+            <span class="inline-block font-mono font-bold px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200">${r.parcelNo || '---'}</span>
+          </td>
+          <td class="py-3 px-3.5 align-top">
+            <span class="inline-block px-2 py-0.5 rounded-md text-[11px] ${meta.badgeClass}">${meta.label}</span>
+            <div class="text-[11px] text-slate-500 mt-1">Hạn: <b>${formatDateVN(r.dueDate)}</b></div>
+          </td>
+          <td class="py-3 px-3.5 align-top">
+            <div class="font-semibold text-slate-700">${r.stage}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">PT: ${staffName}${r.ctv ? ` • CTV: ${r.ctv}` : ''}</div>
+          </td>
+          <td class="py-3 px-3.5 align-top ${isCtv ? 'hidden' : ''}">
+            <div class="font-bold text-slate-800">${formatMoney(r.totalFee)}</div>
+            <div class="text-[11px] ${remainFee > 0 ? 'text-rose-600 font-semibold' : 'text-emerald-600'}">
+              ${remainFee > 0 ? 'Còn thu: ' + formatMoney(remainFee) : 'Đã thu đủ'}
             </div>
-          </div>
-        </div>
+          </td>
+          <td class="py-3 px-3.5 align-top text-right">
+            <div class="inline-flex items-center gap-1">
+              <button onclick="openDetailModal('${r.id}')" title="Chi tiết, Upload giấy tờ & Ghi chú" class="px-2.5 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-800 font-semibold rounded-lg cursor-pointer">Chi tiết</button>
+              ${meta.status !== 'completed' ? `<button onclick="quickExtendRecord('${r.id}', 3)" title="Gia hạn thêm 3 ngày" class="px-2 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold rounded-lg cursor-pointer">+3d</button>` : ''}
+              <button onclick="copyZaloSingle('${r.id}')" title="Sao chép nhắc hạn Zalo" class="p-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 rounded-lg cursor-pointer"><i data-lucide="send" class="w-3.5 h-3.5"></i></button>
+              ${canDelete ? `<button onclick="deleteRecordById('${r.id}')" title="Xóa hồ sơ (Quyền Quản lý)" class="p-1.5 bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white rounded-lg transition cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+            </div>
+          </td>
+        </tr>
       `;
-    })
-    .join('');
+    }).join('');
+  }
+
+  renderTimelineView(filtered);
+  if (window.lucide) lucide.createIcons();
 }
 
-// ================= XỬ LÝ MODAL CHI TIẾT =================
-function openDetailModal(id) {
-  activeRecordId = id;
-  cancelDeadlineEdit();
-  renderDetailModal();
-  const modal = document.getElementById('detailModal');
-  modal.classList.remove('hidden');
-  modal.classList.add('flex');
+function renderTimelineView(list) {
+  const container = document.getElementById('view-timeline-container');
+  const groups = [
+    { title: 'Quá hạn trả kết quả (Xử lý ngay)', color: 'border-rose-300 bg-rose-50/50', items: list.filter(r => getDeadlineMeta(r).status === 'overdue') },
+    { title: 'Sắp đến hạn trong 3 ngày tới', color: 'border-amber-300 bg-amber-50/50', items: list.filter(r => getDeadlineMeta(r).status === 'due_soon') },
+    { title: 'Đang triển khai đúng tiến độ', color: 'border-sky-200 bg-white', items: list.filter(r => getDeadlineMeta(r).status === 'in_progress') },
+    { title: 'Đã hoàn thành & Trả kết quả', color: 'border-emerald-200 bg-emerald-50/30', items: list.filter(r => getDeadlineMeta(r).status === 'completed') }
+  ];
+
+  container.innerHTML = groups.map(g => `
+    <div class="rounded-xl border ${g.color} p-4 shadow-sm">
+      <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700 mb-3">${g.title} (${g.items.length})</h4>
+      ${g.items.length === 0 ? '<p class="text-xs text-slate-400">Không có hồ sơ trong nhóm này.</p>' : `
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          ${g.items.map(r => {
+            const meta = getDeadlineMeta(r);
+            const isPinned = hasPinnedNotes(r);
+            return `
+              <div onclick="openDetailModal('${r.id}')" class="bg-white p-3 rounded-xl border border-slate-200 hover:border-teal-600 cursor-pointer transition shadow-2xs ${isPinned ? 'record-card-pinned' : ''}">
+                <div class="flex items-center justify-between gap-1">
+                  <div class="flex items-center gap-1.5">
+                    ${isPinned ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-white">📌</span>` : ''}
+                    <span class="font-mono text-xs font-bold text-teal-800">${r.code}</span>
+                  </div>
+                  <span class="text-[10px] px-2 py-0.5 rounded ${meta.badgeClass}">${meta.label}</span>
+                </div>
+                <div class="font-bold text-xs text-slate-800 mt-1">${r.owner} — ${r.type}</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">${r.address} • Tờ <b>${r.sheetNo || '-'}</b> / Thửa <b>${r.parcelNo || '-'}</b></div>
+                <div class="text-[11px] text-slate-600 mt-1.5 pt-1.5 border-t border-slate-100 flex justify-between">
+                  <span>Hạn: <b>${formatDateVN(r.dueDate)}</b></span>
+                  <span class="text-teal-700 font-semibold">Mở chi tiết →</span>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `}
+    </div>
+  `).join('');
 }
 
-function closeDetailModal() {
-  activeRecordId = null;
-  const modal = document.getElementById('detailModal');
-  modal.classList.add('hidden');
-  modal.classList.remove('flex');
-  renderRecordList();
-}
-
-function renderDetailModal() {
-  const rec = records.find((r) => r.id === activeRecordId);
+// DELETE RECORD (ADMIN ONLY)
+function deleteRecordById(id) {
+  if (!isAdminUser()) {
+    showToast('Chỉ tài khoản Quản lý mới có quyền xóa hồ sơ!');
+    return;
+  }
+  const rec = state.records.find(r => r.id === id);
   if (!rec) return;
+  if (!confirm(`Bạn có chắc chắn muốn XÓA VĨNH VIỄN hồ sơ ${rec.code} của chủ đất "${rec.owner}" không?`)) return;
 
-  const dInfo = calculateDaysLeft(rec.deadline);
-  const hasPinned = rec.notes && rec.notes.some((n) => n.pinned);
+  state.records = state.records.filter(r => r.id !== id);
+  pushSystemLog(`Quản lý ${state.currentUser.fullName} đã xóa hồ sơ ${rec.code} (${rec.owner}).`);
+  saveAllState();
+  populateSelectOptions();
+  renderRecords();
+  if (state.activeDetailId === id) closeDetailModal();
+  showToast(`Đã xóa hồ sơ ${rec.code}!`);
+}
 
-  // Header Badges
-  document.getElementById('modalBadges').innerHTML = `
-    <span class="bg-emerald-600 text-white text-xs font-bold px-2.5 py-1 rounded">${rec.id}</span>
-    <span class="bg-white text-slate-800 text-xs font-semibold px-2.5 py-1 rounded">${dInfo.text}</span>
-    ${hasPinned ? `<span class="bg-amber-400 text-slate-950 text-xs font-bold px-2.5 py-1 rounded">📌 Hồ sơ nổi bật</span>` : ''}
-  `;
-  document.getElementById('modalTitle').textContent = `${rec.title} — ${rec.ownerName}`;
+function deleteDetailRecord() {
+  if (state.activeDetailId) deleteRecordById(state.activeDetailId);
+}
 
-  // Thông tin thửa đất
-  document.getElementById('infoOwner').textContent = rec.ownerName;
-  document.getElementById('infoPhone').textContent = rec.phoneOrCccd;
-  document.getElementById('infoParcel').textContent = `Tờ số: ${rec.sheetNumber} | Thửa số: ${rec.parcelNumber} (${rec.area} m²)`;
-  document.getElementById('infoAddress').textContent = rec.address;
-  document.getElementById('infoDeadline').textContent = `${formatDateVN(rec.deadline)} (${dInfo.text})`;
-  document.getElementById('infoFee').textContent = `${rec.totalFee.toLocaleString()}đ / ${rec.paidFee.toLocaleString()}đ / Còn ${(rec.totalFee - rec.paidFee).toLocaleString()}đ`;
+// CREATE / EDIT MODAL
+function populateSelectOptions() {
+  const fAssignee = document.getElementById('filter-assignee');
+  const rAssignee = document.getElementById('rec-assignee');
+  const rStage = document.getElementById('rec-stage');
+  const edRec = document.getElementById('editor-record-select');
 
-  // Bước xử lý
-  document.getElementById('workflowStepsBox').innerHTML = WORKFLOW_STEPS.map((s) => {
-    const isActive = rec.currentStep === s.step;
+  const staffOptions = state.users.filter(u => u.role !== 'ctv').map(u => `<option value="${u.username}">${u.fullName}</option>`).join('');
+  fAssignee.innerHTML = '<option value="">Tất cả cán bộ</option>' + staffOptions;
+  rAssignee.innerHTML = staffOptions;
+  rStage.innerHTML = WORKFLOW_STAGES.map(s => `<option value="${s}">${s}</option>`).join('');
+  edRec.innerHTML = state.records.map(r => `<option value="${r.id}">${r.code} — ${r.owner} (Tờ ${r.sheetNo || '-'} / Thửa ${r.parcelNo || '-'})</option>`).join('');
+}
+
+function regenerateRecordCode() {
+  const d = new Date();
+  const ymd = d.toISOString().slice(0, 10).replace(/-/g, '');
+  const rand = Math.floor(1000 + Math.random() * 9000);
+  document.getElementById('rec-code').value = `HS-${ymd}-${rand}`;
+}
+
+function calculateDueDate() {
+  const recDate = document.getElementById('rec-receive-date').value;
+  const days = parseInt(document.getElementById('rec-days').value || '15', 10);
+  if (!recDate) return;
+  const d = new Date(recDate + 'T00:00:00');
+  d.setDate(d.getDate() + days);
+  document.getElementById('rec-due-date').value = d.toISOString().split('T')[0];
+}
+
+function setQuickDays(days) {
+  document.getElementById('rec-days').value = days;
+  calculateDueDate();
+}
+
+function openCreateModal() {
+  document.getElementById('rec-edit-id').value = '';
+  document.getElementById('record-modal-title').textContent = 'Tiếp nhận Hồ sơ Đất đai Mới';
+  document.getElementById('record-form').reset();
+  regenerateRecordCode();
+  document.getElementById('rec-receive-date').value = offsetDateStr(0);
+  document.getElementById('rec-days').value = 15;
+  calculateDueDate();
+  document.getElementById('record-modal').classList.remove('hidden');
+  if (window.lucide) lucide.createIcons();
+}
+
+function closeRecordModal() {
+  document.getElementById('record-modal').classList.add('hidden');
+}
+
+document.getElementById('record-form').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  const editId = document.getElementById('rec-edit-id').value;
+  const code = document.getElementById('rec-code').value.trim();
+  const owner = document.getElementById('rec-owner').value.trim();
+  const address = document.getElementById('rec-address').value.trim();
+  const initialNote = document.getElementById('rec-initial-note').value.trim();
+  const initFilesInput = document.getElementById('rec-init-files');
+  const initDocCat = document.getElementById('rec-init-doc-category').value;
+
+  const payload = {
+    code,
+    type: document.getElementById('rec-type').value,
+    owner,
+    phone: document.getElementById('rec-phone').value.trim(),
+    cccd: document.getElementById('rec-cccd').value.trim(),
+    address,
+    sheetNo: document.getElementById('rec-sheet-no').value.trim(),
+    parcelNo: document.getElementById('rec-parcel-no').value.trim(),
+    area: document.getElementById('rec-area').value.trim(),
+    receiveDate: document.getElementById('rec-receive-date').value,
+    days: parseInt(document.getElementById('rec-days').value || '15', 10),
+    dueDate: document.getElementById('rec-due-date').value,
+    assignee: document.getElementById('rec-assignee').value,
+    ctv: document.getElementById('rec-ctv').value.trim(),
+    stage: document.getElementById('rec-stage').value,
+    totalFee: Number(document.getElementById('rec-total-fee').value || 0),
+    paidFee: Number(document.getElementById('rec-paid-fee').value || 0)
+  };
+
+  const nowStr = new Date().toLocaleString('vi-VN');
+  const actor = state.currentUser ? state.currentUser.fullName : 'Quản lý';
+  let targetRecord = null;
+
+  if (editId) {
+    const idx = state.records.findIndex(r => r.id === editId);
+    if (idx !== -1) {
+      const manualDrive = document.getElementById('rec-drive-link').value.trim();
+      state.records[idx] = {
+        ...state.records[idx],
+        ...payload,
+        drive: {
+          ...state.records[idx].drive,
+          url: manualDrive || (state.records[idx].drive && state.records[idx].drive.url) || state.config.driveFolderUrl
+        }
+      };
+      state.records[idx].history.unshift({ time: nowStr, user: actor, action: 'Cập nhật thông tin hồ sơ.' });
+      targetRecord = state.records[idx];
+      pushSystemLog(`Cập nhật hồ sơ ${code} (${owner}).`);
+    }
+  } else {
+    const driveMeta = buildDefaultDriveMeta(code, owner, address);
+    const manualDrive = document.getElementById('rec-drive-link').value.trim();
+    driveMeta.url = manualDrive || state.config.driveFolderUrl || DEFAULT_DRIVE_FOLDER_URL;
+
+    const newRec = {
+      id: 'rec-' + Date.now(),
+      ...payload,
+      drive: driveMeta,
+      notes: initialNote ? [{ id: 'n-' + Date.now(), tag: 'Nội nghiệp', text: initialNote, author: actor, time: nowStr, pinned: true }] : [],
+      history: [{
+        time: nowStr,
+        user: actor,
+        action: `Tự động tạo mã ${code} & lập thư mục Drive: ${driveMeta.parentName}.`
+      }]
+    };
+
+    state.records.unshift(newRec);
+    targetRecord = newRec;
+    pushSystemLog(`Tạo mới hồ sơ ${code} (${owner}) — Tờ ${payload.sheetNo} / Thửa ${payload.parcelNo}.`);
+  }
+
+  const uploadedPayloads = [];
+  if (targetRecord && initFilesInput && initFilesInput.files && initFilesInput.files.length > 0) {
+    targetRecord.drive = targetRecord.drive || buildDefaultDriveMeta(code, owner, address);
+    targetRecord.drive.files = targetRecord.drive.files || [];
+    for (const f of initFilesInput.files) {
+      targetRecord.drive.files.unshift({ name: f.name, label: f.name, subfolder: initDocCat, time: nowStr });
+      targetRecord.history.unshift({ time: nowStr, user: actor, action: `Đính kèm giấy tờ "${f.name}" vào mục ${initDocCat}.` });
+      if (state.config.gasUrl) {
+        const b64 = await fileToBase64(f);
+        uploadedPayloads.push({
+          subfolder: initDocCat,
+          fileName: f.name,
+          mimeType: f.type || 'application/octet-stream',
+          base64Data: b64.split(',')[1]
+        });
+      }
+    }
+  }
+
+  saveAllState();
+  populateSelectOptions();
+  renderRecords();
+  closeRecordModal();
+  showToast(editId ? 'Đã lưu cập nhật hồ sơ!' : `Đã tạo hồ sơ ${code} & thư mục Google Drive!`);
+
+  if (state.config.gasUrl && targetRecord) {
+    try {
+      const resp = await fetch(state.config.gasUrl, {
+        method: 'POST',
+        body: JSON.stringify({
+          action: editId ? 'upsertRecord' : 'createRecordAndFolder',
+          rootFolderId: extractDriveFolderId(state.config.driveFolderUrl),
+          record: targetRecord,
+          files: uploadedPayloads
+        })
+      });
+      const resData = await resp.json();
+      if (resData && resData.folderUrl) {
+        targetRecord.drive.url = resData.folderUrl;
+        saveAllState();
+        renderRecords();
+        showToast('Đã tạo thư mục thật trên Google Drive!');
+      }
+    } catch (err) {
+      console.warn('Drive sync fallback:', err);
+    }
+  }
+});
+
+// DETAIL MODAL (PIN/DELETE NOTES, CUSTOM DEADLINE, HISTORY, DRIVE, ADMIN DELETE)
+function openDetailModal(id) {
+  const rec = state.records.find(r => r.id === id);
+  if (!rec) return;
+  state.activeDetailId = id;
+  cancelInlineDeadlineEdit();
+
+  const meta = getDeadlineMeta(rec);
+  const isCtv = state.currentUser && state.currentUser.role === 'ctv';
+  const isPinned = hasPinnedNotes(rec);
+
+  document.getElementById('det-code').textContent = rec.code;
+  const badge = document.getElementById('det-deadline-badge');
+  badge.textContent = meta.label;
+  badge.className = 'text-xs px-2 py-0.5 rounded ' + meta.badgeClass;
+
+  const pinBadge = document.getElementById('det-pinned-badge');
+  if (pinBadge) pinBadge.classList.toggle('hidden', !isPinned);
+
+  document.getElementById('det-title').textContent = `${rec.type} — ${rec.owner}`;
+  document.getElementById('det-owner').textContent = rec.owner;
+  document.getElementById('det-phone').textContent = `${rec.phone}${rec.cccd ? ' • CCCD: ' + rec.cccd : ''}`;
+  document.getElementById('det-parcel').textContent = `Tờ số: ${rec.sheetNo || '---'} | Thửa số: ${rec.parcelNo || '---'} (${rec.area || '0'} m²)`;
+  document.getElementById('det-address').textContent = rec.address;
+  document.getElementById('det-due').textContent = `${formatDateVN(rec.dueDate)} (${meta.label})`;
+
+  const delBtn = document.getElementById('btn-det-delete');
+  if (delBtn) delBtn.classList.toggle('hidden', !isAdminUser());
+
+  const finRow = document.getElementById('det-finance-row');
+  if (isCtv) {
+    finRow.classList.add('hidden');
+  } else {
+    finRow.classList.remove('hidden');
+    const remain = Math.max(0, (Number(rec.totalFee) || 0) - (Number(rec.paidFee) || 0));
+    document.getElementById('det-finance').textContent = `${formatMoney(rec.totalFee)} / ${formatMoney(rec.paidFee)} / Còn ${formatMoney(remain)}`;
+  }
+
+  document.getElementById('det-stage-buttons').innerHTML = WORKFLOW_STAGES.map(st => {
+    const active = rec.stage === st;
     return `
-      <button onclick="updateStep(${s.step})" class="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-between transition border ${
-        isActive ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-400'
-      }">
-        <span>${s.label}</span>
-        ${isActive ? '<span class="text-xs font-bold">✓ Đang ở bước này</span>' : ''}
+      <button type="button" onclick="updateDetailStage('${st}')" class="text-left px-3 py-2 rounded-lg border text-xs font-semibold flex items-center justify-between cursor-pointer ${active ? 'bg-teal-700 text-white border-teal-700' : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'}">
+        <span>${st}</span>
+        ${active ? '<span>✓ Đang ở bước này</span>' : ''}
       </button>
     `;
   }).join('');
 
-  // Thư mục Drive
-  const folderName = `${rec.id}_${removeVietnameseTones(rec.ownerName)}_${removeVietnameseTones(rec.address)}`;
-  document.getElementById('driveLink').href = rec.driveFolderUrl || 'https://drive.google.com';
-  document.getElementById('driveTree').innerHTML = `
-    <p class="font-bold text-amber-700">📁 ${folderName}</p>
-    <p class="pl-4">└── 📂 01_CCCD_Giay_to_tuy_than</p>
-    <p class="pl-4">└── 📂 02_GCN_Bia_do_Ho_so_cu</p>
-    <p class="pl-4">└── 📂 03_Ban_ve_Do_dac_DXF_DWG</p>
+  const dMeta = rec.drive || buildDefaultDriveMeta(rec.code, rec.owner, rec.address);
+  document.getElementById('det-drive-open').href = dMeta.url || DEFAULT_DRIVE_FOLDER_URL;
+  document.getElementById('det-drive-tree').innerHTML = `
+    <div class="font-bold text-teal-800">📁 ${dMeta.parentName}</div>
+    ${(dMeta.subfolders || []).map(sf => `<div class="pl-4 text-slate-600">└── 📂 ${sf}</div>`).join('')}
   `;
 
-  // Danh sách Ghi chú (Sắp xếp ghi chú ghim lên đầu)
-  const sortedNotes = [...(rec.notes || [])].sort((a, b) => Number(b.pinned) - Number(a.pinned));
-  const notesContainer = document.getElementById('notesList');
-
-  if (sortedNotes.length === 0) {
-    notesContainer.innerHTML = `<p class="text-xs text-slate-400 italic text-center py-4">Chưa có ghi chú nào cho hồ sơ này.</p>`;
-  } else {
-    notesContainer.innerHTML = sortedNotes
-      .map(
-        (n) => `
-        <div class="p-3 rounded-xl border transition ${n.pinned ? 'note-pinned' : 'bg-slate-50 border-slate-200'}">
-          <div class="flex items-center justify-between gap-2 mb-1.5">
-            <span class="bg-emerald-100 text-emerald-800 text-[11px] font-bold px-2 py-0.5 rounded">${n.category}</span>
-            <div class="flex items-center gap-1.5">
-              <span class="text-[11px] text-slate-400">${n.author} • ${n.createdAt}</span>
-              <button onclick="togglePinNote('${n.id}')" title="${n.pinned ? 'Bỏ ghim nổi bật' : 'Ghim làm nổi bật hồ sơ'}" class="px-1.5 py-0.5 rounded text-xs ${
-                n.pinned ? 'bg-rose-100 text-rose-600 font-bold' : 'bg-slate-200 text-slate-600 hover:bg-amber-200'
-              }">📌</button>
-              <button onclick="deleteNote('${n.id}')" title="Xóa ghi chú" class="px-1.5 py-0.5 rounded text-xs bg-slate-200 text-slate-600 hover:bg-rose-100 hover:text-rose-600">🗑️</button>
-            </div>
-          </div>
-          <p class="text-xs text-slate-800 whitespace-pre-wrap">${n.content}</p>
+  const filesBox = document.getElementById('det-uploaded-files');
+  const files = dMeta.files || [];
+  filesBox.innerHTML = files.length === 0
+    ? '<p class="text-[11px] text-slate-400">Chưa có giấy tờ nào được tải lên. Hãy chọn loại giấy tờ và tải lên ngay.</p>'
+    : files.map(f => `
+      <div class="text-[11px] bg-white px-2.5 py-1.5 rounded border border-slate-200 flex items-center justify-between gap-2">
+        <div class="truncate">
+          <span class="font-bold text-teal-700">[${f.subfolder}]</span>
+          <span class="font-semibold text-slate-800">${f.label || f.name}</span>
+          <span class="text-slate-400">(${f.name})</span>
         </div>
-      `
-      )
-      .join('');
-  }
-
-  // Lịch sử hồ sơ (Audit Trail)
-  document.getElementById('auditTrailList').innerHTML = (rec.auditTrail || [])
-    .map(
-      (log) => `
-      <div class="relative pl-2">
-        <span class="w-2 h-2 rounded-full bg-emerald-600 absolute -left-[17px] top-1.5"></span>
-        <p class="text-[11px] text-slate-400 font-medium">${log.time} — ${log.author}</p>
-        <p class="text-xs text-slate-700">${log.action}</p>
+        <div class="flex items-center gap-2 shrink-0">
+          ${f.fileUrl ? `<a href="${f.fileUrl}" target="_blank" class="text-blue-600 hover:underline font-semibold">Xem</a>` : ''}
+          <span class="text-slate-400">${f.time}</span>
+        </div>
       </div>
-    `
-    )
-    .join('');
+    `).join('');
+
+  renderDetailNotes(rec);
+  renderDetailHistory(rec);
+
+  document.getElementById('detail-modal').classList.remove('hidden');
+  if (window.lucide) lucide.createIcons();
 }
 
-// ================= TÙY CHỈNH NGÀY HẾT HẠN =================
-function enableDeadlineEdit() {
-  const rec = records.find((r) => r.id === activeRecordId);
+function closeDetailModal() {
+  document.getElementById('detail-modal').classList.add('hidden');
+  state.activeDetailId = null;
+}
+
+// TÙY CHỈNH NGÀY HẾT HẠN HỒ SƠ TRỰC TIẾP TRONG CHI TIẾT
+function openInlineDeadlineEdit() {
+  const rec = state.records.find(r => r.id === state.activeDetailId);
   if (!rec) return;
-  document.getElementById('deadlineInput').value = rec.deadline || '';
-  document.getElementById('deadlineViewBox').classList.add('hidden');
-  document.getElementById('deadlineEditBox').classList.remove('hidden');
-  document.getElementById('deadlineEditBox').classList.add('flex');
+  document.getElementById('det-due-input').value = rec.dueDate || offsetDateStr(7);
+  document.getElementById('det-due-view').classList.add('hidden');
+  document.getElementById('det-due-edit').classList.remove('hidden');
+  document.getElementById('det-due-edit').classList.add('flex');
 }
 
-function cancelDeadlineEdit() {
-  document.getElementById('deadlineEditBox').classList.add('hidden');
-  document.getElementById('deadlineEditBox').classList.remove('flex');
-  document.getElementById('deadlineViewBox').classList.remove('hidden');
+function cancelInlineDeadlineEdit() {
+  const editBox = document.getElementById('det-due-edit');
+  const viewBox = document.getElementById('det-due-view');
+  if (editBox && viewBox) {
+    editBox.classList.add('hidden');
+    editBox.classList.remove('flex');
+    viewBox.classList.remove('hidden');
+  }
 }
 
-function saveDeadlineEdit() {
-  const rec = records.find((r) => r.id === activeRecordId);
-  const newDate = document.getElementById('deadlineInput').value;
-  if (!rec || !newDate) return;
+function saveInlineDeadlineEdit() {
+  const rec = state.records.find(r => r.id === state.activeDetailId);
+  const newDue = document.getElementById('det-due-input').value;
+  if (!rec || !newDue) return;
 
-  const oldDateStr = formatDateVN(rec.deadline);
-  const newDateStr = formatDateVN(newDate);
-  rec.deadline = newDate;
+  const oldStr = formatDateVN(rec.dueDate);
+  const newStr = formatDateVN(newDue);
+  rec.dueDate = newDue;
 
-  appendAuditLog(rec, `Điều chỉnh hạn trả kết quả từ ${oldDateStr} sang ${newDateStr}.`);
-  saveRecords(records);
-  cancelDeadlineEdit();
-  renderDetailModal();
-  renderRecordList();
-}
-
-// ================= THÊM / GHIM / XÓA GHI CHÚ =================
-function addNote(event) {
-  event.preventDefault();
-  const rec = records.find((r) => r.id === activeRecordId);
-  const category = document.getElementById('noteCategory').value;
-  const input = document.getElementById('noteInput');
-  const content = input.value.trim();
-  if (!rec || !content) return;
-
-  rec.notes.unshift({
-    id: 'note-' + Date.now(),
-    category,
-    content,
-    author: 'Lê Quang Trung',
-    createdAt: getCurrentTimestamp(),
-    pinned: false,
+  const nowStr = new Date().toLocaleString('vi-VN');
+  const actor = state.currentUser ? state.currentUser.fullName : 'Cán bộ';
+  rec.history.unshift({
+    time: nowStr,
+    user: actor,
+    action: `Tùy chỉnh hạn trả kết quả từ ${oldStr} sang ${newStr}.`
   });
+  pushSystemLog(`Điều chỉnh hạn hồ sơ ${rec.code} sang ${newStr}.`);
+  saveAllState();
+  openDetailModal(rec.id);
+  renderRecords();
+  showToast(`Đã cập nhật hạn trả kết quả sang ${newStr}!`);
+}
 
-  appendAuditLog(rec, `Thêm ghi chú [${category}]: "${content}"`);
-  saveRecords(records);
+// GHI CHÚ: THÊM, GHIM NỔI BẬT HỒ SƠ, XÓA GHI CHÚ
+function renderDetailNotes(rec) {
+  const box = document.getElementById('det-notes-list');
+  const sorted = [...(rec.notes || [])].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+  if (sorted.length === 0) {
+    box.innerHTML = '<p class="text-[11px] text-slate-400 py-2">Chưa có ghi chú nào cho hồ sơ này.</p>';
+    return;
+  }
+  box.innerHTML = sorted.map(n => `
+    <div class="p-2.5 rounded-lg border ${n.pinned ? 'bg-amber-50 border-amber-400 shadow-2xs' : 'bg-slate-50 border-slate-200'}">
+      <div class="flex items-center justify-between gap-2 mb-1">
+        <span class="text-[10px] font-bold px-2 py-0.5 rounded ${NOTE_TAGS[n.tag] || 'bg-slate-200 text-slate-700'}">${n.tag}</span>
+        <div class="flex items-center gap-1.5">
+          <span class="text-[10px] text-slate-400">${n.author} • ${n.time}</span>
+          <button type="button" onclick="togglePinNote('${n.id}')" title="${n.pinned ? 'Bỏ ghim nổi bật' : 'Ghim để làm nổi bật hồ sơ'}" class="px-1.5 py-0.5 rounded text-xs cursor-pointer ${n.pinned ? 'bg-amber-200 text-amber-900 font-bold' : 'text-slate-400 hover:bg-slate-200 hover:text-slate-700'}">📌</button>
+          <button type="button" onclick="deleteRecordNote('${n.id}')" title="Xóa ghi chú" class="px-1.5 py-0.5 rounded text-xs cursor-pointer text-slate-400 hover:bg-rose-100 hover:text-rose-600">🗑️</button>
+        </div>
+      </div>
+      <p class="text-xs text-slate-800 leading-snug">${n.text}</p>
+    </div>
+  `).join('');
+}
+
+function renderDetailHistory(rec) {
+  const box = document.getElementById('det-history-list');
+  const items = rec.history || [];
+  box.innerHTML = items.map(h => `
+    <div class="relative">
+      <div class="w-2 h-2 rounded-full bg-teal-600 -left-[17px] top-1.5 absolute"></div>
+      <div class="text-[10px] text-slate-400">${h.time} — <b>${h.user}</b></div>
+      <div class="text-xs text-slate-700">${h.action}</div>
+    </div>
+  `).join('');
+}
+
+function addRecordNote() {
+  const rec = state.records.find(r => r.id === state.activeDetailId);
+  const input = document.getElementById('det-note-input');
+  const tag = document.getElementById('det-note-tag').value;
+  const text = input.value.trim();
+  if (!rec || !text) return;
+
+  const nowStr = new Date().toLocaleString('vi-VN');
+  const actor = state.currentUser ? state.currentUser.fullName : 'Cán bộ';
+  rec.notes = rec.notes || [];
+  rec.notes.unshift({ id: 'n-' + Date.now(), tag, text, author: actor, time: nowStr, pinned: tag === 'Khẩn cấp' });
+  rec.history.unshift({ time: nowStr, user: actor, action: `Thêm ghi chú [${tag}]: "${text}"` });
+  pushSystemLog(`Ghi chú hồ sơ ${rec.code}: ${text}`);
   input.value = '';
-  renderDetailModal();
-  renderRecordList();
+  saveAllState();
+  openDetailModal(rec.id);
+  renderRecords();
+  showToast('Đã lưu ghi chú vào hồ sơ!');
 }
 
 function togglePinNote(noteId) {
-  const rec = records.find((r) => r.id === activeRecordId);
+  const rec = state.records.find(r => r.id === state.activeDetailId);
   if (!rec) return;
-  const note = rec.notes.find((n) => n.id === noteId);
-  if (!note) return;
-
-  note.pinned = !note.pinned;
-  appendAuditLog(rec, `${note.pinned ? 'Ghim nổi bật' : 'Bỏ ghim'} ghi chú: "${note.content}"`);
-  saveRecords(records);
-  renderDetailModal();
-  renderRecordList();
+  const note = (rec.notes || []).find(n => n.id === noteId);
+  if (note) {
+    note.pinned = !note.pinned;
+    const nowStr = new Date().toLocaleString('vi-VN');
+    const actor = state.currentUser ? state.currentUser.fullName : 'Cán bộ';
+    rec.history.unshift({
+      time: nowStr,
+      user: actor,
+      action: `${note.pinned ? 'Ghim nổi bật' : 'Bỏ ghim'} ghi chú: "${note.text}"`
+    });
+    saveAllState();
+    openDetailModal(rec.id);
+    renderRecords();
+    showToast(note.pinned ? 'Đã ghim ghi chú & làm nổi bật hồ sơ!' : 'Đã bỏ ghim ghi chú.');
+  }
 }
 
-function deleteNote(noteId) {
-  const rec = records.find((r) => r.id === activeRecordId);
+function deleteRecordNote(noteId) {
+  const rec = state.records.find(r => r.id === state.activeDetailId);
   if (!rec) return;
-  const note = rec.notes.find((n) => n.id === noteId);
+  const note = (rec.notes || []).find(n => n.id === noteId);
   if (!note) return;
+  if (!confirm(`Xóa ghi chú "${note.text}"?`)) return;
 
-  if (!confirm(`Xóa ghi chú "${note.content}"?`)) return;
-
-  rec.notes = rec.notes.filter((n) => n.id !== noteId);
-  appendAuditLog(rec, `Xóa ghi chú [${note.category}]: "${note.content}"`);
-  saveRecords(records);
-  renderDetailModal();
-  renderRecordList();
+  rec.notes = (rec.notes || []).filter(n => n.id !== noteId);
+  const nowStr = new Date().toLocaleString('vi-VN');
+  const actor = state.currentUser ? state.currentUser.fullName : 'Cán bộ';
+  rec.history.unshift({
+    time: nowStr,
+    user: actor,
+    action: `Xóa ghi chú [${note.tag}]: "${note.text}"`
+  });
+  pushSystemLog(`Xóa ghi chú tại hồ sơ ${rec.code}: "${note.text}"`);
+  saveAllState();
+  openDetailModal(rec.id);
+  renderRecords();
+  showToast('Đã xóa ghi chú!');
 }
 
-// ================= CẬP NHẬT BƯỚC XỬ LÝ =================
-function updateStep(stepNum) {
-  const rec = records.find((r) => r.id === activeRecordId);
-  if (!rec || rec.currentStep === stepNum) return;
-
-  rec.currentStep = stepNum;
-  const stepObj = WORKFLOW_STEPS.find((s) => s.step === stepNum);
-  appendAuditLog(rec, `Chuyển tiến độ sang: ${stepObj ? stepObj.label : stepNum}`);
-  saveRecords(records);
-  renderDetailModal();
-  renderRecordList();
+function updateDetailStage(newStage) {
+  const rec = state.records.find(r => r.id === state.activeDetailId);
+  if (!rec || rec.stage === newStage) return;
+  const nowStr = new Date().toLocaleString('vi-VN');
+  const actor = state.currentUser ? state.currentUser.fullName : 'Cán bộ';
+  rec.stage = newStage;
+  rec.history.unshift({ time: nowStr, user: actor, action: `Chuyển bước xử lý sang: ${newStage}` });
+  pushSystemLog(`Hồ sơ ${rec.code} chuyển sang "${newStage}".`);
+  saveAllState();
+  openDetailModal(rec.id);
+  renderRecords();
+  showToast('Đã cập nhật tiến độ hồ sơ!');
 }
 
-// ================= TẠO HỒ SƠ MỚI =================
-function openCreateModal() {
-  const defaultDate = new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0];
-  document.getElementById('newDeadline').value = defaultDate;
-  const modal = document.getElementById('createModal');
-  modal.classList.remove('hidden');
-  modal.classList.add('flex');
+function quickExtendRecord(id, extraDays) {
+  const rec = state.records.find(r => r.id === id);
+  if (!rec) return;
+  const d = new Date(rec.dueDate + 'T00:00:00');
+  d.setDate(d.getDate() + extraDays);
+  rec.dueDate = d.toISOString().split('T')[0];
+  const nowStr = new Date().toLocaleString('vi-VN');
+  const actor = state.currentUser ? state.currentUser.fullName : 'Cán bộ';
+  rec.history.unshift({ time: nowStr, user: actor, action: `Gia hạn thêm ${extraDays} ngày (Hạn mới: ${formatDateVN(rec.dueDate)}).` });
+  pushSystemLog(`Gia hạn hồ sơ ${rec.code} thêm ${extraDays} ngày.`);
+  saveAllState();
+  if (state.activeDetailId === id) openDetailModal(id);
+  renderRecords();
+  showToast(`Đã gia hạn thêm ${extraDays} ngày!`);
 }
 
-function closeCreateModal() {
-  const modal = document.getElementById('createModal');
-  modal.classList.add('hidden');
-  modal.classList.remove('flex');
+function quickExtendDetail(days) {
+  if (state.activeDetailId) quickExtendRecord(state.activeDetailId, days);
 }
 
-function createNewRecord(event) {
-  event.preventDefault();
-  const title = document.getElementById('newTitle').value.trim();
-  const ownerName = document.getElementById('newOwner').value.trim();
-  const phoneOrCccd = document.getElementById('newPhone').value.trim() || '---';
-  const sheetNumber = document.getElementById('newSheet').value.trim() || '---';
-  const parcelNumber = document.getElementById('newParcel').value.trim() || '---';
-  const area = Number(document.getElementById('newArea').value) || 0;
-  const address = document.getElementById('newAddress').value.trim() || '---';
-  const deadline = document.getElementById('newDeadline').value;
+function markDetailCompleted() {
+  if (state.activeDetailId) updateDetailStage(WORKFLOW_STAGES[4]);
+}
 
-  const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-  const randomCode = Math.floor(1000 + Math.random() * 9000);
-  const id = `HS-${todayStr}-${randomCode}`;
-  const folderName = `${id}_${removeVietnameseTones(ownerName)}_${removeVietnameseTones(address)}`;
+function editCurrentDetail() {
+  const rec = state.records.find(r => r.id === state.activeDetailId);
+  if (!rec) return;
+  closeDetailModal();
+  document.getElementById('rec-edit-id').value = rec.id;
+  document.getElementById('record-modal-title').textContent = `Chỉnh sửa Hồ sơ ${rec.code}`;
+  document.getElementById('rec-code').value = rec.code;
+  document.getElementById('rec-type').value = rec.type;
+  document.getElementById('rec-owner').value = rec.owner;
+  document.getElementById('rec-phone').value = rec.phone;
+  document.getElementById('rec-cccd').value = rec.cccd || '';
+  document.getElementById('rec-address').value = rec.address;
+  document.getElementById('rec-sheet-no').value = rec.sheetNo || '';
+  document.getElementById('rec-parcel-no').value = rec.parcelNo || '';
+  document.getElementById('rec-area').value = rec.area || '';
+  document.getElementById('rec-receive-date').value = rec.receiveDate;
+  document.getElementById('rec-days').value = rec.days || 15;
+  document.getElementById('rec-due-date').value = rec.dueDate;
+  document.getElementById('rec-assignee').value = rec.assignee;
+  document.getElementById('rec-ctv').value = rec.ctv || '';
+  document.getElementById('rec-stage').value = rec.stage;
+  document.getElementById('rec-total-fee').value = rec.totalFee || 0;
+  document.getElementById('rec-paid-fee').value = rec.paidFee || 0;
+  document.getElementById('rec-drive-link').value = (rec.drive && rec.drive.url) || '';
+  document.getElementById('record-modal').classList.remove('hidden');
+}
 
-  const newRec = {
-    id,
-    title,
-    ownerName,
-    phoneOrCccd,
-    sheetNumber,
-    parcelNumber,
-    area,
-    address,
-    deadline,
-    totalFee: 0,
-    paidFee: 0,
-    currentStep: 1,
-    driveFolderUrl: 'https://drive.google.com',
-    notes: [],
-    auditTrail: [
-      {
-        id: 'log-' + Date.now(),
-        time: getCurrentTimestamp(),
-        author: 'Lê Quang Trung',
-        action: `Tự động tạo mã ${id} & lập thư mục Drive: ${folderName}.`,
-      },
-    ],
+async function uploadFilesToDrive() {
+  const rec = state.records.find(r => r.id === state.activeDetailId);
+  const input = document.getElementById('det-file-input');
+  const subfolder = document.getElementById('det-upload-subfolder').value;
+  const customLabel = document.getElementById('det-doc-label').value.trim();
+
+  if (!rec || !input.files || input.files.length === 0) {
+    showToast('Vui lòng chọn ít nhất 1 tệp giấy tờ để tải lên!');
+    return;
+  }
+  const nowStr = new Date().toLocaleString('vi-VN');
+  const actor = state.currentUser ? state.currentUser.fullName : 'Cán bộ';
+  rec.drive = rec.drive || buildDefaultDriveMeta(rec.code, rec.owner, rec.address);
+  rec.drive.files = rec.drive.files || [];
+
+  for (const file of input.files) {
+    const docTitle = customLabel || file.name;
+    const fileEntry = { name: file.name, label: docTitle, subfolder, time: nowStr, fileUrl: '' };
+    rec.drive.files.unshift(fileEntry);
+    rec.history.unshift({ time: nowStr, user: actor, action: `Upload giấy tờ "${docTitle}" (${file.name}) vào thư mục ${subfolder}.` });
+    pushSystemLog(`Upload giấy tờ "${docTitle}" vào hồ sơ ${rec.code}.`);
+
+    if (state.config.gasUrl) {
+      try {
+        const base64 = await fileToBase64(file);
+        const resp = await fetch(state.config.gasUrl, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'uploadFile',
+            rootFolderId: extractDriveFolderId(state.config.driveFolderUrl),
+            folderName: rec.drive.parentName,
+            subfolder,
+            fileName: `${docTitle}_${file.name}`,
+            mimeType: file.type || 'application/octet-stream',
+            base64Data: base64.split(',')[1]
+          })
+        });
+        const data = await resp.json();
+        if (data && data.fileUrl) fileEntry.fileUrl = data.fileUrl;
+      } catch (err) {
+        console.warn('Upload Cloud fallback local:', err);
+      }
+    }
+  }
+  input.value = '';
+  document.getElementById('det-doc-label').value = '';
+  saveAllState();
+  openDetailModal(rec.id);
+  renderRecords();
+  showToast('Đã lưu giấy tờ liên quan vào thư mục hồ sơ!');
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+// EXCEL EXPORT (.XLSX)
+function exportToExcel() {
+  if (typeof XLSX === 'undefined') {
+    showToast('Thư viện xuất Excel đang tải, vui lòng thử lại sau 2 giây.');
+    return;
+  }
+  const rows = getVisibleRecords().map((r, idx) => {
+    const meta = getDeadlineMeta(r);
+    const staff = state.users.find(u => u.username === r.assignee);
+    return {
+      'STT': idx + 1,
+      'Mã hồ sơ': r.code,
+      'Thủ tục': r.type,
+      'Chủ sử dụng đất': r.owner,
+      'Số điện thoại': r.phone,
+      'Số CCCD': r.cccd || '',
+      'Địa chỉ thửa đất': r.address,
+      'Số tờ': r.sheetNo || '',
+      'Số thửa': r.parcelNo || '',
+      'Diện tích (m2)': r.area || '',
+      'Ngày nhận': formatDateVN(r.receiveDate),
+      'Hạn trả kết quả': formatDateVN(r.dueDate),
+      'Tình trạng hạn': meta.label,
+      'Bước xử lý': r.stage,
+      'Cán bộ phụ trách': staff ? staff.fullName : r.assignee,
+      'Cộng tác viên': r.ctv || '',
+      'Tổng chi phí': Number(r.totalFee || 0),
+      'Đã tạm ứng': Number(r.paidFee || 0),
+      'Còn phải thu': Math.max(0, Number(r.totalFee || 0) - Number(r.paidFee || 0)),
+      'Thư mục Drive': (r.drive && r.drive.parentName) || ''
+    };
+  });
+
+  const ws = XLSX.utils.json_to_sheet(rows);
+  ws['!cols'] = [
+    { wch: 5 }, { wch: 18 }, { wch: 24 }, { wch: 22 }, { wch: 14 },
+    { wch: 15 }, { wch: 28 }, { wch: 10 }, { wch: 10 }, { wch: 12 }, { wch: 13 },
+    { wch: 14 }, { wch: 18 }, { wch: 28 }, { wch: 20 }, { wch: 16 },
+    { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 32 }
+  ];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'TheoDoiHoSo');
+  const today = new Date().toISOString().slice(0, 10);
+  XLSX.writeFile(wb, `Bao_Cao_Ho_So_Dat_Dai_${today}.xlsx`);
+  pushSystemLog('Xuất báo cáo danh sách hồ sơ ra tệp Excel (.xlsx).');
+  showToast('Đã xuất tệp Excel (.xlsx) thành công!');
+}
+
+// ZALO ALERTS
+function copyZaloSingle(id) {
+  const r = state.records.find(item => item.id === id);
+  if (!r) return;
+  const meta = getDeadlineMeta(r);
+  const staff = state.users.find(u => u.username === r.assignee);
+  const msg = `[NHẮC HẠN HỒ SƠ ĐỊA CHÍNH]\n- Mã HS: ${r.code}\n- Chủ đất: ${r.owner} (${r.phone})\n- Thủ tục: ${r.type}\n- Địa chỉ: ${r.address} (Tờ ${r.sheetNo || '-'} / Thửa ${r.parcelNo || '-'})\n- Hạn trả KQ: ${formatDateVN(r.dueDate)} (${meta.label})\n- Phụ trách: ${staff ? staff.fullName : r.assignee}\n- Tiến độ: ${r.stage}`;
+  navigator.clipboard.writeText(msg);
+  showToast('Đã sao chép nội dung nhắc hẹn gửi Zalo!');
+}
+
+function copyZaloSingleDetail() {
+  if (state.activeDetailId) copyZaloSingle(state.activeDetailId);
+}
+
+async function sendZaloDigest() {
+  const urgentList = getVisibleRecords().filter(r => {
+    const st = getDeadlineMeta(r).status;
+    return st === 'overdue' || st === 'due_soon';
+  });
+  if (urgentList.length === 0) {
+    showToast('Tuyệt vời! Hiện không có hồ sơ nào quá hạn hoặc sắp đến hạn.');
+    return;
+  }
+  const lines = urgentList.map((r, i) => {
+    const meta = getDeadlineMeta(r);
+    const staff = state.users.find(u => u.username === r.assignee);
+    return `${i + 1}. ${r.code} | ${r.owner} (Tờ ${r.sheetNo || '-'}/Thửa ${r.parcelNo || '-'} - ${r.address}) -> ${meta.label} (Hạn ${formatDateVN(r.dueDate)}) - PT: ${staff ? staff.fullName : r.assignee}`;
+  });
+  const summary = `📢 BÁO CÁO HỒ SƠ ĐẾN HẠN / QUÁ HẠN (${formatDateVN(offsetDateStr(0))}):\n\n` + lines.join('\n');
+
+  await navigator.clipboard.writeText(summary);
+  if (state.config.zaloWebhook && state.config.zaloWebhook.startsWith('http')) {
+    if (state.config.zaloWebhook.includes('zalo.me')) {
+      window.open(state.config.zaloWebhook, '_blank');
+      showToast('Đã copy danh sách hồ sơ đến hạn & mở nhóm Zalo!');
+    } else {
+      try {
+        await fetch(state.config.zaloWebhook, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: summary })
+        });
+        showToast('Đã bắn cảnh báo qua Zalo Webhook & sao chép bộ nhớ tạm!');
+      } catch (e) {
+        showToast('Đã copy báo cáo hạn vào bộ nhớ tạm để dán vào Zalo!');
+      }
+    }
+  } else {
+    showToast(`Đã copy danh sách ${urgentList.length} hồ sơ đến hạn! Mở Zalo và nhấn Ctrl+V.`);
+  }
+}
+
+// DOCUMENT TEMPLATE EDITOR (LUAT DAT DAI 2024)
+function openTemplateForDetail() {
+  const id = state.activeDetailId;
+  closeDetailModal();
+  switchMainTab('editor');
+  if (id) {
+    document.getElementById('editor-record-select').value = id;
+    loadTemplateContent();
+  }
+}
+
+function loadTemplateContent() {
+  const recId = document.getElementById('editor-record-select').value;
+  const tplKey = document.getElementById('editor-template-select').value;
+  const rec = state.records.find(r => r.id === recId) || state.records[0];
+  const editor = document.getElementById('a4-editor-area');
+  if (!rec) return;
+
+  const today = new Date();
+  const dateLine = `ngày ${today.getDate()} tháng ${today.getMonth() + 1} năm ${today.getFullYear()}`;
+  const parcelText = `Tờ bản đồ số ${rec.sheetNo || '.....'}, Thửa đất số ${rec.parcelNo || '.....'}`;
+  const headerQuocHieu = `
+    <div style="text-align:center; font-weight:bold; margin-bottom:14pt;">
+      <div>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+      <div style="text-decoration:underline;">Độc lập - Tự do - Hạnh phúc</div>
+    </div>
+  `;
+
+  const templates = {
+    mau11: `
+      ${headerQuocHieu}
+      <div style="text-align:right; font-style:italic; font-size:11pt;">Mẫu số 11/ĐK (Nghị định số 101/2024/NĐ-CP)</div>
+      <div style="text-align:center; font-weight:bold; font-size:14pt; margin:10pt 0;">
+        ĐƠN ĐĂNG KÝ BIẾN ĐỘNG ĐẤT ĐAI, TÀI SẢN GẮN LIỀN VỚI ĐẤT
+      </div>
+      <p><b>Kính gửi:</b> Văn phòng Đăng ký đất đai / Chi nhánh Văn phòng Đăng ký đất đai khu vực.</p>
+      <p><b>1. Người sử dụng đất, chủ sở hữu tài sản gắn liền với đất:</b></p>
+      <p>- Họ và tên: <b>${rec.owner.toUpperCase()}</b>; Số điện thoại: ${rec.phone}</p>
+      <p>- Số định danh cá nhân / CCCD: <b>${rec.cccd || '........................................'}</b></p>
+      <p>- Địa chỉ thường trú: ${rec.address}</p>
+      <p><b>2. Thửa đất đăng ký biến động:</b></p>
+      <p>- Vị trí thửa đất: <b>${rec.address}</b></p>
+      <p>- Thông tin thửa đất: <b>${parcelText}</b>; Diện tích: <b>${rec.area || '.....'} m²</b></p>
+      <p><b>3. Nội dung đăng ký biến động:</b> ${rec.type} theo quy định của Luật Đất đai năm 2024.</p>
+      <p><b>4. Giấy tờ nộp kèm theo đơn:</b> Bản gốc Giấy chứng nhận quyền sử dụng đất; Bản trích đo địa chính thửa đất (Mã hồ sơ: ${rec.code}); Căn cước công dân.</p>
+      <p>Tôi xin cam đoan nội dung kê khai trên đơn là đúng sự thật và chịu trách nhiệm trước pháp luật.</p>
+      <div style="margin-top:20pt; display:flex; justify-content:space-between; text-align:center;">
+        <div style="width:45%;"><b>XÁC NHẬN CỦA UBND CẤP XÃ</b><br/><i>(Ký, ghi rõ họ tên và đóng dấu)</i></div>
+        <div style="width:45%;"><i>${rec.address.split(',')[0]}, ${dateLine}</i><br/><b>NGƯỜI VIẾT ĐƠN</b><br/><i>(Ký, ghi rõ họ tên)</i><br/><br/><br/><b>${rec.owner}</b></div>
+      </div>
+    `,
+    hopdong: `
+      ${headerQuocHieu}
+      <div style="text-align:center; font-weight:bold; font-size:14pt; margin:12pt 0;">
+        HỢP ĐỒNG CHUYỂN NHƯỢNG QUYỀN SỬ DỤNG ĐẤT
+      </div>
+      <p>Hôm nay, ${dateLine}, tại Văn phòng Công chứng / UBND xã, chúng tôi gồm có:</p>
+      <p><b>BÊN CHUYỂN NHƯỢNG (BÊN A):</b> Ông/Bà <b>${rec.owner.toUpperCase()}</b> — Số CCCD: ${rec.cccd || '....................'} — Địa chỉ: ${rec.address} — ĐT: ${rec.phone}.</p>
+      <p><b>BÊN NHẬN CHUYỂN NHƯỢNG (BÊN B):</b> Ông/Bà .................................................. — Số CCCD: ............................ — Địa chỉ: ....................................................</p>
+      <p><b>Điều 1. Đối tượng của hợp đồng:</b> Bên A đồng ý chuyển nhượng cho Bên B quyền sử dụng thửa đất tại địa chỉ: <b>${rec.address}</b>, thuộc <b>${parcelText}</b>, diện tích <b>${rec.area || '.....'} m²</b>.</p>
+      <p><b>Điều 2. Giá chuyển nhượng và phương thức thanh toán:</b> Giá chuyển nhượng theo thỏa thuận là .............................. đồng, thanh toán bằng tiền mặt hoặc chuyển khoản.</p>
+      <p><b>Điều 3. Cam đoan của các bên:</b> Thửa đất không có tranh chấp, không bị kê biên để bảo đảm thi hành án.</p>
+      <div style="margin-top:24pt; display:flex; justify-content:space-between; text-align:center;">
+        <div style="width:45%;"><b>BÊN CHUYỂN NHƯỢNG (BÊN A)</b><br/><i>(Ký, điểm chỉ, ghi rõ họ tên)</i><br/><br/><br/><b>${rec.owner}</b></div>
+        <div style="width:45%;"><b>BÊN NHẬN CHUYỂN NHƯỢNG (BÊN B)</b><br/><i>(Ký, điểm chỉ, ghi rõ họ tên)</i></div>
+      </div>
+    `,
+    thuake: `
+      ${headerQuocHieu}
+      <div style="text-align:center; font-weight:bold; font-size:14pt; margin:12pt 0;">
+        VĂN BẢN THỎA THUẬN PHÂN CHIA DI SẢN THỪA KẾ
+      </div>
+      <p>Hôm nay, ${dateLine}, những người thừa kế theo pháp luật của ông/bà ........................................ gồm:</p>
+      <p>1. Ông/Bà <b>${rec.owner.toUpperCase()}</b> — CCCD: ${rec.cccd || '....................'} — Địa chỉ: ${rec.address}.</p>
+      <p>2. Ông/Bà .................................................. — CCCD: ............................ — Địa chỉ: ....................................................</p>
+      <p><b>Nội dung thỏa thuận:</b> Thống nhất giao toàn bộ quyền sử dụng thửa đất tại <b>${rec.address}</b> (<b>${parcelText}</b>, diện tích <b>${rec.area || '.....'} m²</b>) cho Ông/Bà <b>${rec.owner}</b> toàn quyền đứng tên trên Giấy chứng nhận quyền sử dụng đất.</p>
+      <div style="margin-top:24pt; text-align:right; padding-right:20pt;">
+        <b>NHỮNG NGƯỜI THỪA KẾ KÝ TÊN</b><br/><i>(Ký, điểm chỉ và ghi rõ họ tên)</i>
+      </div>
+    `,
+    ranhgioi: `
+      ${headerQuocHieu}
+      <div style="text-align:center; font-weight:bold; font-size:14pt; margin:12pt 0;">
+        BIÊN BẢN XÁC ĐỊNH RANH GIỚI, MỐC GIỚI THỬA ĐẤT
+      </div>
+      <p>Hôm nay, ${dateLine}, đơn vị đo đạc tiến hành đo đạc xác định ranh giới thửa đất của Ông/Bà <b>${rec.owner}</b> tại địa chỉ: <b>${rec.address}</b> (<b>${parcelText}</b>, diện tích dự kiến <b>${rec.area || '.....'} m²</b>).</p>
+      <p>Sau khi dẫn đạc ngoài thực địa cùng các chủ sử dụng đất liền kề, các bên thống nhất ranh giới sử dụng đất ổn định, không có tranh chấp:</p>
+      <table border="1" cellspacing="0" cellpadding="6" style="width:100%; border-collapse:collapse; margin-top:10pt; font-size:12pt;">
+        <tr style="font-weight:bold; text-align:center;">
+          <td>Hướng tiếp giáp</td><td>Họ tên chủ sử dụng đất liền kề</td><td>Số tờ / Số thửa liền kề</td><td>Chữ ký xác nhận</td>
+        </tr>
+        <tr><td>Phía Bắc</td><td>........................................</td><td>....................</td><td style="height:28pt;"></td></tr>
+        <tr><td>Phía Nam</td><td>........................................</td><td>....................</td><td style="height:28pt;"></td></tr>
+        <tr><td>Phía Đông</td><td>........................................</td><td>....................</td><td style="height:28pt;"></td></tr>
+        <tr><td>Phía Tây</td><td>........................................</td><td>....................</td><td style="height:28pt;"></td></tr>
+      </table>
+      <div style="margin-top:20pt; display:flex; justify-content:space-between; text-align:center;">
+        <div style="width:45%;"><b>CÁN BỘ ĐO ĐẠC</b><br/><i>(Ký, ghi rõ họ tên)</i></div>
+        <div style="width:45%;"><b>CHỦ SỬ DỤNG ĐẤT</b><br/><i>(Ký, ghi rõ họ tên)</i><br/><br/><br/><b>${rec.owner}</b></div>
+      </div>
+    `,
+    phieuhen: `
+      ${headerQuocHieu}
+      <div style="text-align:center; font-weight:bold; font-size:14pt; margin:12pt 0;">
+        PHIẾU TIẾP NHẬN HỒ SƠ VÀ HẸN TRẢ KẾT QUẢ
+      </div>
+      <p style="text-align:center;"><b>Mã số hồ sơ: ${rec.code}</b></p>
+      <p>- Đã tiếp nhận hồ sơ của Ông/Bà: <b>${rec.owner}</b> — Điện thoại: <b>${rec.phone}</b></p>
+      <p>- Nội dung yêu cầu giải quyết: <b>${rec.type}</b></p>
+      <p>- Địa chỉ thửa đất: <b>${rec.address}</b> (<b>${parcelText}</b>)</p>
+      <p>- Ngày nhận hồ sơ: <b>${formatDateVN(rec.receiveDate)}</b></p>
+      <p>- Ngày hẹn trả kết quả dự kiến: <b>${formatDateVN(rec.dueDate)}</b></p>
+      <p>- Tổng chi phí dịch vụ: <b>${formatMoney(rec.totalFee)} VNĐ</b> (Đã tạm ứng: <b>${formatMoney(rec.paidFee)} VNĐ</b>).</p>
+      <div style="margin-top:24pt; display:flex; justify-content:space-between; text-align:center;">
+        <div style="width:45%;"><b>KHÁCH HÀNG</b><br/><i>(Ký, ghi rõ họ tên)</i><br/><br/><br/><b>${rec.owner}</b></div>
+        <div style="width:45%;"><i>${dateLine}</i><br/><b>NGƯỜI TIẾP NHẬN HỒ SƠ</b><br/><i>(Ký, ghi rõ họ tên)</i></div>
+      </div>
+    `
   };
 
-  records.unshift(newRec);
-  saveRecords(records);
-  closeCreateModal();
-  renderRecordList();
-  event.target.reset();
+  editor.innerHTML = templates[tplKey] || templates.mau11;
 }
+
+function downloadWordDoc() {
+  const content = document.getElementById('a4-editor-area').innerHTML;
+  const html = `
+    <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+    <head><meta charset='utf-8'><title>Ho So Dat Dai</title>
+    <style>body { font-family: "Times New Roman", serif; font-size: 13pt; line-height: 1.5; }</style>
+    </head><body>${content}</body></html>
+  `;
+  const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `Bieu_Mau_Dat_Dai_${new Date().toISOString().slice(0, 10)}.doc`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Đã tải tệp Word (.doc) chuẩn khổ A4!');
+}
+
+// GOOGLE DRIVE & ZALO CONFIG
+function extractDriveFolderId(url) {
+  if (!url) return DEFAULT_DRIVE_FOLDER_ID;
+  const m = url.match(/folders\/([a-zA-Z0-9_-]+)/);
+  return m ? m[1] : DEFAULT_DRIVE_FOLDER_ID;
+}
+
+function loadCloudConfigToInputs() {
+  const driveUrl = state.config.driveFolderUrl || DEFAULT_DRIVE_FOLDER_URL;
+  document.getElementById('cfg-drive-folder-url').value = driveUrl;
+  const topDrive = document.getElementById('top-drive-link');
+  if (topDrive) topDrive.href = driveUrl;
+
+  document.getElementById('cfg-gas-url').value = state.config.gasUrl || '';
+  document.getElementById('cfg-zalo-webhook').value = state.config.zaloWebhook || '';
+  document.getElementById('gas-code-box').textContent = GAS_DRIVE_ONLY_CODE;
+}
+
+function saveCloudConfig() {
+  state.config.driveFolderUrl = document.getElementById('cfg-drive-folder-url').value.trim() || DEFAULT_DRIVE_FOLDER_URL;
+  state.config.gasUrl = document.getElementById('cfg-gas-url').value.trim();
+  state.config.zaloWebhook = document.getElementById('cfg-zalo-webhook').value.trim();
+  saveAllState();
+  loadCloudConfigToInputs();
+  showToast('Đã lưu cấu hình Google Drive & Zalo!');
+}
+
+function copyGasCode() {
+  navigator.clipboard.writeText(GAS_DRIVE_ONLY_CODE);
+  showToast('Đã sao chép mã Code.gs!');
+}
+
+function downloadVercelJson() {
+  const content = JSON.stringify({
+    cleanUrls: true,
+    rewrites: [{ source: '/(.*)', destination: '/index.html' }]
+  }, null, 2);
+  const blob = new Blob([content], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'vercel.json';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// SYSTEM AUDIT & USERS
+function renderSystemLogs() {
+  const box = document.getElementById('system-audit-list');
+  if (!box) return;
+  box.innerHTML = state.logs.map(l => `
+    <div class="p-3.5 flex items-center justify-between gap-3 text-xs">
+      <div>
+        <span class="font-bold text-slate-800">${l.user}:</span>
+        <span class="text-slate-600">${l.text}</span>
+      </div>
+      <span class="text-[11px] text-slate-400 shrink-0">${l.time}</span>
+    </div>
+  `).join('');
+}
+
+function clearSystemLogs() {
+  state.logs = [{ time: new Date().toLocaleString('vi-VN'), user: state.currentUser.fullName, text: 'Đã dọn dẹp nhật ký hệ thống.' }];
+  saveAllState();
+  renderSystemLogs();
+}
+
+function renderUsersList() {
+  const box = document.getElementById('view-users-container');
+  if (!box) return;
+  box.innerHTML = state.users.map(u => `
+    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+      <div>
+        <div class="font-bold text-sm text-slate-800">${u.fullName}</div>
+        <div class="text-xs text-slate-500 mt-0.5">Tài khoản: <code class="font-mono font-bold text-teal-700">${u.username}</code> • MK: <code>${u.password}</code></div>
+        <span class="inline-block mt-1.5 text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">${ROLE_LABELS[u.role] || u.role}</span>
+      </div>
+      ${u.username !== 'trung' ? `<button onclick="deleteUser('${u.username}')" class="p-2 text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer" title="Xóa tài khoản"><i data-lucide="trash-2" class="w-4 h-4"></i></button>` : ''}
+    </div>
+  `).join('');
+  if (window.lucide) lucide.createIcons();
+}
+
+function openAddUserModal() {
+  document.getElementById('user-modal').classList.remove('hidden');
+}
+
+document.getElementById('user-form').addEventListener('submit', function(e) {
+  e.preventDefault();
+  const fullName = document.getElementById('usr-fullname').value.trim();
+  const username = document.getElementById('usr-username').value.trim().toLowerCase();
+  const password = document.getElementById('usr-password').value.trim();
+  const role = document.getElementById('usr-role').value;
+  if (state.users.some(u => u.username === username)) {
+    showToast('Tên đăng nhập đã tồn tại!');
+    return;
+  }
+  state.users.push({ username, password, fullName, role });
+  pushSystemLog(`Tạo tài khoản mới: ${fullName} (${username}).`);
+  saveAllState();
+  populateSelectOptions();
+  renderUsersList();
+  renderQuickLoginButtons();
+  document.getElementById('user-modal').classList.add('hidden');
+  showToast('Đã thêm tài khoản mới thành công!');
+});
+
+function deleteUser(username) {
+  state.users = state.users.filter(u => u.username !== username);
+  pushSystemLog(`Xóa tài khoản ${username}.`);
+  saveAllState();
+  renderUsersList();
+  renderQuickLoginButtons();
+  showToast('Đã xóa tài khoản!');
+}
+
+// NAVIGATION & HELPERS
+function switchMainTab(tabName) {
+  ['records', 'editor', 'cloud', 'audit', 'users'].forEach(t => {
+    document.getElementById('tab-' + t).classList.toggle('hidden', t !== tabName);
+    const btn = document.getElementById('nav-' + t);
+    if (btn) {
+      if (t === tabName) {
+        btn.classList.add('tab-active');
+        btn.classList.remove('text-slate-300');
+      } else {
+        btn.classList.remove('tab-active');
+        btn.classList.add('text-slate-300');
+      }
+    }
+  });
+  if (tabName === 'editor') loadTemplateContent();
+  if (tabName === 'audit') renderSystemLogs();
+  if (tabName === 'users') renderUsersList();
+  if (window.lucide) lucide.createIcons();
+}
+
+function formatDateVN(isoStr) {
+  if (!isoStr) return '---';
+  const parts = isoStr.split('-');
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : isoStr;
+}
+
+function formatMoney(num) {
+  return Number(num || 0).toLocaleString('vi-VN') + 'đ';
+}
+
+// INIT APP
+window.addEventListener('DOMContentLoaded', () => {
+  loadAllState();
+  renderQuickLoginButtons();
+  if (state.currentUser) {
+    completeLogin(state.currentUser);
+  } else if (window.lucide) {
+    lucide.createIcons();
+  }
+});

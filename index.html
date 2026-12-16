@@ -3,219 +3,721 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Quản Lý Hồ Sơ Đo Đạc & Pháp Lý</title>
+  <title>GeoTask Pro — Hệ thống Quản lý Hồ sơ Đất đai &amp; Địa chính</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css" />
 </head>
-<body class="bg-slate-100 text-slate-800 font-sans min-h-screen">
+<body class="min-h-screen flex flex-col">
 
-  <!-- THANH ĐIỀU HƯỚNG (ĐÃ GỌN - BỎ ĐỒNG BỘ SHEETS) -->
-  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="bg-emerald-600 p-2 rounded-lg font-bold text-sm">HS</div>
+  <!-- LOGIN SCREEN -->
+  <div id="login-screen" class="fixed inset-0 z-50 bg-slate-900 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full grid grid-cols-1 md:grid-cols-12 overflow-hidden">
+      <div class="md:col-span-5 bg-gradient-to-br from-teal-900 via-teal-800 to-slate-900 text-white p-8 flex flex-col justify-between">
         <div>
-          <h1 class="font-bold text-base tracking-tight">QUẢN LÝ HỒ SƠ ĐO ĐẠC & PHÁP LÝ</h1>
-          <p class="text-xs text-slate-400">Hồ sơ & Hạn xử lý • Ghim nổi bật • Google Drive</p>
-        </div>
-      </div>
-
-      <div class="flex items-center gap-2">
-        <button onclick="openCreateModal()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold px-4 py-2 rounded-lg transition shadow-sm">
-          + Tiếp nhận hồ sơ mới
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <!-- KHU VỰC TÌM KIẾM & BỘ LỌC -->
-  <main class="max-w-7xl mx-auto px-4 py-6">
-    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 mb-5 flex flex-col md:flex-row gap-3 justify-between items-center">
-      <input
-        type="text"
-        id="searchInput"
-        oninput="renderRecordList()"
-        placeholder="Tìm mã HS, tên chủ đất, địa chỉ..."
-        class="w-full md:w-96 px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
-      />
-
-      <div id="filterTabs" class="flex flex-wrap items-center gap-2 w-full md:w-auto">
-        <button onclick="setFilter('ALL')" data-filter="ALL" class="filter-btn active px-3 py-1.5 rounded-lg text-xs font-semibold">Tất cả (0)</button>
-        <button onclick="setFilter('PINNED')" data-filter="PINNED" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold">📌 Nổi bật (0)</button>
-        <button onclick="setFilter('URGENT')" data-filter="URGENT" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold">⏰ Sắp / Quá hạn (0)</button>
-        <button onclick="setFilter('COMPLETED')" data-filter="COMPLETED" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold">✅ Hoàn thành (0)</button>
-      </div>
-    </div>
-
-    <!-- DANH SÁCH HỒ SƠ -->
-    <div id="recordList" class="grid grid-cols-1 gap-3"></div>
-  </main>
-
-  <!-- ================= MODAL CHI TIẾT HỒ SƠ ================= -->
-  <div id="detailModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-3 md:p-6 overflow-y-auto">
-    <div class="bg-slate-50 w-full max-w-5xl rounded-2xl shadow-2xl overflow-hidden border border-slate-200 my-auto">
-      
-      <!-- Header Modal -->
-      <div class="bg-slate-900 text-white px-5 py-4 flex items-start justify-between gap-4">
-        <div>
-          <div id="modalBadges" class="flex flex-wrap items-center gap-2 mb-1.5"></div>
-          <h3 id="modalTitle" class="text-lg font-bold"></h3>
-        </div>
-        <button onclick="closeDetailModal()" class="text-slate-400 hover:text-white text-2xl leading-none px-2">&times;</button>
-      </div>
-
-      <!-- Body Modal 2 cột -->
-      <div class="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 max-h-[82vh] overflow-y-auto">
-        
-        <!-- CỘT TRÁI: Thông tin thửa đất, Tùy chỉnh hạn, Tiến độ & Drive -->
-        <div class="lg:col-span-6 space-y-5">
-          <div class="bg-white p-4 rounded-xl border border-slate-200 space-y-2.5 text-sm">
-            <div class="flex justify-between">
-              <span class="text-slate-500">Chủ sử dụng đất:</span>
-              <span id="infoOwner" class="font-bold text-slate-900"></span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-slate-500">Điện thoại / CCCD:</span>
-              <span id="infoPhone" class="font-semibold"></span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-slate-500">Số tờ / Số thửa / Diện tích:</span>
-              <span id="infoParcel" class="font-bold text-emerald-700"></span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-slate-500">Địa chỉ:</span>
-              <span id="infoAddress" class="font-semibold"></span>
-            </div>
-
-            <!-- TÙY CHỈNH NGÀY HẾT HẠN HỒ SƠ -->
-            <div class="flex items-center justify-between pt-2 border-t border-slate-100">
-              <span class="text-slate-500">Hạn trả kết quả:</span>
-              
-              <!-- Chế độ xem -->
-              <div id="deadlineViewBox" class="flex items-center gap-2">
-                <span id="infoDeadline" class="font-bold text-rose-600"></span>
-                <button onclick="enableDeadlineEdit()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1 rounded font-medium">
-                  ✏️ Sửa hạn
-                </button>
-              </div>
-
-              <!-- Chế độ sửa -->
-              <div id="deadlineEditBox" class="hidden items-center gap-1.5">
-                <input type="date" id="deadlineInput" class="border border-slate-300 rounded px-2 py-1 text-xs font-semibold" />
-                <button onclick="saveDeadlineEdit()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded text-xs font-semibold">Lưu</button>
-                <button onclick="cancelDeadlineEdit()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-2 py-1 rounded text-xs">Hủy</button>
-              </div>
-            </div>
-
-            <div class="flex justify-between pt-2 border-t border-slate-100">
-              <span class="text-slate-500">Tổng phí / Đã thu / Còn lại:</span>
-              <span id="infoFee" class="font-bold text-emerald-700"></span>
-            </div>
+          <div class="w-12 h-12 rounded-xl bg-teal-400/20 border border-teal-400/30 flex items-center justify-center mb-5">
+            <i data-lucide="compass" class="w-7 h-7 text-teal-300"></i>
           </div>
+          <span class="inline-block text-[11px] font-bold tracking-wider uppercase px-2.5 py-1 rounded-full bg-teal-500/20 text-teal-200 border border-teal-400/30 mb-3">
+            PHIÊN BẢN GỌN NHẸ 2.3
+          </span>
+          <h1 class="text-2xl font-extrabold tracking-tight">GeoTask <span class="text-teal-300">Pro</span></h1>
+          <p class="text-sm text-slate-300 mt-2 leading-relaxed">
+            Hệ thống quản lý hồ sơ địa chính, tách riêng số tờ/số thửa, ghim hồ sơ nổi bật, tùy chỉnh hạn xử lý, soạn thảo biểu mẫu &amp; lưu trữ Google Drive.
+          </p>
+        </div>
+        <div class="border-t border-white/10 pt-5 mt-6 space-y-2.5 text-xs text-slate-300">
+          <div class="flex items-center gap-2"><i data-lucide="shield-check" class="w-4 h-4 text-teal-400 shrink-0"></i> Phân quyền Quản lý (Toàn quyền Xóa/Sửa) &amp; Nhân viên</div>
+          <div class="flex items-center gap-2"><i data-lucide="folder-plus" class="w-4 h-4 text-teal-400 shrink-0"></i> Tự tạo mã hồ sơ &amp; lưu thư mục Drive mặc định</div>
+          <div class="flex items-center gap-2"><i data-lucide="pin" class="w-4 h-4 text-teal-400 shrink-0"></i> Ghim ghi chú làm nổi bật hồ sơ ưu tiên xử lý</div>
+        </div>
+      </div>
 
-          <!-- Cập nhật bước xử lý -->
+      <div class="md:col-span-7 p-8 flex flex-col justify-center">
+        <h2 class="text-xl font-bold text-slate-800">Đăng nhập hệ thống</h2>
+        <p class="text-xs text-slate-500 mt-1">Nhập tài khoản nội bộ hoặc chọn nhanh tài khoản mẫu bên dưới để làm việc.</p>
+
+        <form id="login-form" class="mt-5 space-y-4">
           <div>
-            <h4 class="text-xs font-bold uppercase text-slate-600 mb-2">Cập nhật bước xử lý hồ sơ</h4>
-            <div id="workflowStepsBox" class="space-y-2"></div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tên đăng nhập</label>
+            <input id="login-username" type="text" value="trung" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600" placeholder="Ví dụ: trung, ducnam, thao..." />
           </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Mật khẩu</label>
+            <input id="login-password" type="password" value="123456" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600" placeholder="••••••" />
+          </div>
+          <div id="login-error" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 px-3 py-2 rounded-lg font-medium"></div>
+          <button type="submit" class="w-full py-2.5 px-4 bg-teal-700 hover:bg-teal-800 text-white font-semibold rounded-xl text-sm shadow-sm transition flex items-center justify-center gap-2 cursor-pointer">
+            <i data-lucide="log-in" class="w-4 h-4"></i> Đăng nhập vào GeoTask Pro
+          </button>
+        </form>
 
-          <!-- Thư mục Google Drive -->
-          <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-sm font-bold text-emerald-900">📂 Thư mục Google Drive & Giấy tờ liên quan</span>
-              <a id="driveLink" href="https://drive.google.com" target="_blank" class="text-xs font-bold text-emerald-700 hover:underline">Mở Drive ↗</a>
-            </div>
-            <div id="driveTree" class="text-xs font-mono text-slate-700 space-y-1 pl-1"></div>
-          </div>
+        <div class="mt-6 pt-4 border-t border-slate-200">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">Đăng nhập nhanh 1-click (Mật khẩu: 123456)</p>
+          <div id="quick-login-buttons" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
         </div>
-
-        <!-- CỘT PHẢI: Ghi chú (Có ghim & Xóa) + Audit Trail -->
-        <div class="lg:col-span-6 space-y-5">
-          <div class="bg-white p-4 rounded-xl border border-slate-200">
-            <h4 class="text-sm font-bold text-slate-800 mb-3">📝 Ghi chú & Trao đổi nội bộ (Bấm ghim để nổi bật hồ sơ)</h4>
-
-            <form onsubmit="addNote(event)" class="flex flex-wrap sm:flex-nowrap gap-2 mb-4">
-              <select id="noteCategory" class="border border-slate-300 rounded-lg px-2.5 py-2 text-xs font-semibold bg-white">
-                <option value="Ngoại nghiệp">Ngoại nghiệp</option>
-                <option value="Nội nghiệp / Bản đồ">Nội nghiệp / Bản đồ</option>
-                <option value="Pháp lý / Sổ đỏ">Pháp lý / Sổ đỏ</option>
-                <option value="Tài chính / Công nợ">Tài chính / Công nợ</option>
-                <option value="Khách hàng">Khách hàng</option>
-              </select>
-              <input type="text" id="noteInput" placeholder="Nhập nội dung ghi chú vướng mắc..." class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500" />
-              <button type="submit" class="bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs px-4 py-2 rounded-lg shrink-0">Thêm</button>
-            </form>
-
-            <div id="notesList" class="space-y-2.5 max-h-60 overflow-y-auto pr-1"></div>
-          </div>
-
-          <!-- Lịch sử hồ sơ -->
-          <div class="bg-white p-4 rounded-xl border border-slate-200">
-            <h4 class="text-sm font-bold text-slate-800 mb-3">🕒 Lịch sử hồ sơ (Audit Trail)</h4>
-            <div id="auditTrailList" class="space-y-3 max-h-56 overflow-y-auto pl-3 border-l-2 border-emerald-500"></div>
-          </div>
-        </div>
-
       </div>
     </div>
   </div>
 
-  <!-- ================= MODAL TẠO HỒ SƠ MỚI ================= -->
-  <div id="createModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
-    <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl overflow-hidden">
-      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
-        <h3 class="font-bold text-base">Tiếp nhận hồ sơ mới</h3>
-        <button onclick="closeCreateModal()" class="text-slate-400 hover:text-white text-xl">&times;</button>
+  <!-- MAIN APPLICATION -->
+  <div id="app-shell" class="hidden flex-1 flex flex-col">
+    <!-- TOP HEADER -->
+    <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-teal-600 flex items-center justify-center">
+            <i data-lucide="compass" class="w-5 h-5 text-white"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-base tracking-tight">GeoTask <span class="text-teal-400">Pro</span></span>
+              <span id="cloud-status-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-400/30 font-medium">Drive &amp; Local</span>
+            </div>
+            <p class="text-[11px] text-slate-400">Đo đạc Địa chính &amp; Tư vấn Pháp lý Đất đai</p>
+          </div>
+        </div>
+
+        <nav class="flex flex-wrap items-center gap-1.5 bg-slate-800/80 p-1 rounded-xl">
+          <button onclick="switchMainTab('records')" id="nav-records" class="nav-btn tab-active px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+            <i data-lucide="folder-kanban" class="w-3.5 h-3.5"></i> Hồ sơ &amp; Hạn xử lý
+          </button>
+          <button onclick="switchMainTab('editor')" id="nav-editor" class="nav-btn text-slate-300 hover:text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+            <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Soạn thảo biểu mẫu
+          </button>
+          <button onclick="switchMainTab('cloud')" id="nav-cloud" class="nav-btn text-slate-300 hover:text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+            <i data-lucide="hard-drive" class="w-3.5 h-3.5"></i> Drive &amp; Zalo
+          </button>
+          <button onclick="switchMainTab('audit')" id="nav-audit" class="nav-btn admin-only text-slate-300 hover:text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+            <i data-lucide="history" class="w-3.5 h-3.5"></i> Nhật ký hệ thống
+          </button>
+          <button onclick="switchMainTab('users')" id="nav-users" class="nav-btn admin-only text-slate-300 hover:text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+            <i data-lucide="users" class="w-3.5 h-3.5"></i> Tài khoản
+          </button>
+        </nav>
+
+        <div class="flex items-center gap-2.5">
+          <div class="text-right hidden sm:block">
+            <div id="current-user-name" class="text-xs font-bold text-white">Lê Quang Trung</div>
+            <div id="current-user-role" class="text-[10px] text-teal-400 font-medium">Quản lý hệ thống</div>
+          </div>
+          <button onclick="logout()" title="Đăng xuất" class="p-2 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white transition cursor-pointer">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </button>
+        </div>
       </div>
-      <form onsubmit="createNewRecord(event)" class="p-5 space-y-3 text-sm">
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="max-w-7xl w-full mx-auto px-4 py-5 flex-1">
+
+      <!-- TAB 1: RECORDS & DEADLINES -->
+      <section id="tab-records" class="space-y-5">
+        <!-- Quick Linked Drive Bar (Gọn nhẹ, đã bỏ Sheets) -->
+        <div class="bg-white border border-slate-200 rounded-xl px-4 py-2.5 shadow-2xs flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-3">
+            <a id="top-drive-link" href="https://drive.google.com/drive/folders/13o40Ox6mcWQuzK3YCjXRhgwL6eCb2Y-S" target="_blank" class="inline-flex items-center gap-1.5 font-semibold text-teal-700 hover:underline">
+              <i data-lucide="folder-check" class="w-4 h-4"></i> Thư mục gốc lưu Hồ sơ Google Drive
+            </a>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="setQuickFilter('pinned')" class="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 rounded-lg font-semibold flex items-center gap-1 cursor-pointer">
+              <i data-lucide="pin" class="w-3.5 h-3.5"></i> Hồ sơ ghim nổi bật (<span id="stat-pinned-top">0</span>)
+            </button>
+          </div>
+        </div>
+
+        <!-- Urgent Banner -->
+        <div id="urgent-banner" class="hidden bg-rose-50 border border-rose-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-rose-600 text-white flex items-center justify-center shrink-0">
+              <i data-lucide="bell-ring" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <div id="urgent-banner-title" class="text-xs font-bold text-rose-900">Cảnh báo hồ sơ đến hạn / quá hạn!</div>
+              <div id="urgent-banner-desc" class="text-xs text-rose-700"></div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="setQuickFilter('urgent')" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-lg cursor-pointer">Xem ngay</button>
+            <button onclick="sendZaloDigest()" class="px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer">
+              <i data-lucide="send" class="w-3.5 h-3.5"></i> Báo nhóm Zalo
+            </button>
+          </div>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <button onclick="setQuickFilter('all')" id="kpi-all" class="kpi-card bg-white p-4 rounded-xl border-2 border-teal-600 text-left shadow-sm hover:shadow transition cursor-pointer">
+            <div class="flex items-center justify-between text-slate-500 text-xs font-semibold">
+              <span>Tổng hồ sơ</span>
+              <i data-lucide="layers" class="w-4 h-4 text-teal-600"></i>
+            </div>
+            <div id="stat-total" class="text-2xl font-extrabold text-slate-800 mt-1">0</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">Toàn bộ danh mục</div>
+          </button>
+
+          <button onclick="setQuickFilter('pinned')" id="kpi-pinned" class="kpi-card bg-white p-4 rounded-xl border border-slate-200 text-left shadow-sm hover:shadow transition cursor-pointer">
+            <div class="flex items-center justify-between text-amber-700 text-xs font-semibold">
+              <span>Ghim nổi bật</span>
+              <i data-lucide="pin" class="w-4 h-4 text-amber-600"></i>
+            </div>
+            <div id="stat-pinned" class="text-2xl font-extrabold text-amber-600 mt-1">0</div>
+            <div class="text-[11px] text-amber-600 mt-0.5">Ưu tiên theo dõi</div>
+          </button>
+
+          <button onclick="setQuickFilter('overdue')" id="kpi-overdue" class="kpi-card bg-white p-4 rounded-xl border border-slate-200 text-left shadow-sm hover:shadow transition cursor-pointer">
+            <div class="flex items-center justify-between text-rose-600 text-xs font-semibold">
+              <span>Quá hạn trả</span>
+              <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-600"></i>
+            </div>
+            <div id="stat-overdue" class="text-2xl font-extrabold text-rose-600 mt-1">0</div>
+            <div class="text-[11px] text-rose-500 mt-0.5">Cần xử lý khẩn cấp</div>
+          </button>
+
+          <button onclick="setQuickFilter('due_soon')" id="kpi-due_soon" class="kpi-card bg-white p-4 rounded-xl border border-slate-200 text-left shadow-sm hover:shadow transition cursor-pointer">
+            <div class="flex items-center justify-between text-amber-600 text-xs font-semibold">
+              <span>Sắp đến hạn (≤3d)</span>
+              <i data-lucide="clock" class="w-4 h-4 text-amber-600"></i>
+            </div>
+            <div id="stat-due-soon" class="text-2xl font-extrabold text-amber-600 mt-1">0</div>
+            <div class="text-[11px] text-amber-600 mt-0.5">Gồm hạn hôm nay</div>
+          </button>
+
+          <button onclick="setQuickFilter('in_progress')" id="kpi-in_progress" class="kpi-card bg-white p-4 rounded-xl border border-slate-200 text-left shadow-sm hover:shadow transition cursor-pointer">
+            <div class="flex items-center justify-between text-sky-600 text-xs font-semibold">
+              <span>Đang thực hiện</span>
+              <i data-lucide="loader" class="w-4 h-4 text-sky-600"></i>
+            </div>
+            <div id="stat-progress" class="text-2xl font-extrabold text-sky-700 mt-1">0</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">Đo đạc &amp; nội nghiệp</div>
+          </button>
+
+          <button onclick="setQuickFilter('completed')" id="kpi-completed" class="kpi-card bg-white p-4 rounded-xl border border-slate-200 text-left shadow-sm hover:shadow transition cursor-pointer">
+            <div class="flex items-center justify-between text-emerald-600 text-xs font-semibold">
+              <span>Đã hoàn thành</span>
+              <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>
+            </div>
+            <div id="stat-completed" class="text-2xl font-extrabold text-emerald-700 mt-1">0</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">Đã trả kết quả</div>
+          </button>
+        </div>
+
+        <!-- Toolbar -->
+        <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+            <div class="relative flex-1 min-w-[200px]">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+              <input id="search-input" oninput="renderRecords()" type="text" placeholder="Tìm mã HS, tên chủ đất, SĐT, xã/phường, số tờ, số thửa..." class="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            </div>
+            <select id="filter-assignee" onchange="renderRecords()" class="px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-teal-600">
+              <option value="">Tất cả cán bộ</option>
+            </select>
+            <select id="filter-type" onchange="renderRecords()" class="px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-teal-600">
+              <option value="">Tất cả thủ tục</option>
+              <option value="Đo đạc tách thửa">Đo đạc tách thửa</option>
+              <option value="Cấp đổi / Cấp lại GCN">Cấp đổi / Cấp lại GCN</option>
+              <option value="Cấp GCN lần đầu">Cấp GCN lần đầu</option>
+              <option value="Chuyển nhượng / Tặng cho">Chuyển nhượng / Tặng cho</option>
+              <option value="Thừa kế quyền SDĐ">Thừa kế quyền SDĐ</option>
+              <option value="Chuyển mục đích SDĐ">Chuyển mục đích SDĐ</option>
+              <option value="Đo đạc hiện trạng / Cắm mốc">Đo đạc hiện trạng / Cắm mốc</option>
+            </select>
+            <div class="flex rounded-lg border border-slate-300 overflow-hidden text-xs font-semibold">
+              <button onclick="switchViewMode('table')" id="btn-view-table" class="px-2.5 py-2 bg-slate-800 text-white cursor-pointer">Bảng</button>
+              <button onclick="switchViewMode('timeline')" id="btn-view-timeline" class="px-2.5 py-2 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer">Lịch hạn</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="exportToExcel()" class="px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer">
+              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Xuất Excel
+            </button>
+            <button onclick="sendZaloDigest()" class="px-3 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer">
+              <i data-lucide="message-square-warning" class="w-3.5 h-3.5"></i> Báo Zalo
+            </button>
+            <button onclick="openCreateModal()" class="px-3.5 py-2 bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold rounded-lg shadow-sm flex items-center gap-1.5 cursor-pointer">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i> Tiếp nhận hồ sơ
+            </button>
+          </div>
+        </div>
+
+        <!-- Table View -->
+        <div id="view-table-container" class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
+                  <th class="py-3 px-3.5">Mã hồ sơ &amp; Thủ tục</th>
+                  <th class="py-3 px-3.5">Chủ sử dụng đất &amp; Địa chỉ</th>
+                  <th class="py-3 px-3.5 text-center">Số tờ</th>
+                  <th class="py-3 px-3.5 text-center">Số thửa</th>
+                  <th class="py-3 px-3.5">Hạn trả kết quả</th>
+                  <th class="py-3 px-3.5">Tiến độ &amp; Cán bộ</th>
+                  <th class="py-3 px-3.5 finance-col">Chi phí (VNĐ)</th>
+                  <th class="py-3 px-3.5 text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="records-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+            </table>
+          </div>
+          <div id="empty-state" class="hidden py-12 text-center">
+            <i data-lucide="folder-open" class="w-10 h-10 text-slate-300 mx-auto mb-2"></i>
+            <p class="text-sm font-semibold text-slate-600">Không tìm thấy hồ sơ phù hợp</p>
+            <p class="text-xs text-slate-400 mt-1">Thử thay đổi bộ lọc hoặc bấm "Tiếp nhận hồ sơ" để tạo mới.</p>
+          </div>
+        </div>
+
+        <!-- Timeline View -->
+        <div id="view-timeline-container" class="hidden space-y-4"></div>
+      </section>
+
+      <!-- TAB 2: DOCUMENT TEMPLATE EDITOR -->
+      <section id="tab-editor" class="hidden space-y-4">
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">1. Chọn hồ sơ điền dữ liệu</label>
+              <select id="editor-record-select" onchange="loadTemplateContent()" class="px-3 py-2 rounded-lg border border-slate-300 text-xs font-medium min-w-[240px]">
+                <option value="">-- Chọn hồ sơ --</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">2. Chọn biểu mẫu Luật Đất đai 2024</label>
+              <select id="editor-template-select" onchange="loadTemplateContent()" class="px-3 py-2 rounded-lg border border-slate-300 text-xs font-medium min-w-[260px]">
+                <option value="mau11">Mẫu số 11/ĐK — Đơn đăng ký biến động đất đai (NĐ 101/2024)</option>
+                <option value="hopdong">Hợp đồng chuyển nhượng quyền sử dụng đất</option>
+                <option value="thuake">Văn bản thỏa thuận phân chia di sản thừa kế</option>
+                <option value="ranhgioi">Biên bản xác định ranh giới, mốc giới thửa đất</option>
+                <option value="phieuhen">Phiếu tiếp nhận &amp; hẹn trả kết quả đo đạc</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button onclick="window.print()" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer">
+              <i data-lucide="printer" class="w-4 h-4"></i> In khổ A4
+            </button>
+            <button onclick="downloadWordDoc()" class="px-3.5 py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer">
+              <i data-lucide="file-down" class="w-4 h-4"></i> Tải file Word (.doc)
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-slate-200/70 p-4 sm:p-6 rounded-xl overflow-x-auto">
+          <div id="a4-editor-area" contenteditable="true" class="a4-paper focus:outline-none"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: GOOGLE DRIVE & ZALO CONFIG -->
+      <section id="tab-cloud" class="hidden space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- Left: Connection Config -->
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+            <div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+              <div class="w-9 h-9 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center">
+                <i data-lucide="hard-drive" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-slate-800">Cấu hình Lưu trữ Google Drive &amp; Nhắc việc Zalo</h3>
+                <p class="text-xs text-slate-500">Đã lược bỏ đồng bộ Sheets cho gọn, chỉ giữ tự động tạo thư mục Drive và gửi thông báo Zalo</p>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Link Thư mục Google Drive gốc lưu trữ hồ sơ</label>
+              <input id="cfg-drive-folder-url" type="url" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-teal-50/40 font-medium" />
+              <p class="text-[11px] text-slate-500 mt-1">Khi tạo hồ sơ mới, phần mềm tự tạo mã <code>HS-YYYYMMDD-XXXX</code> và phân chia 4 thư mục giấy tờ bên trong thư mục Drive này.</p>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">URL Web App Google Apps Script (Tùy chọn tạo folder Drive tự động)</label>
+              <input id="cfg-gas-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Zalo Webhook URL / Link nhóm Zalo điều hành</label>
+              <input id="cfg-zalo-webhook" type="text" placeholder="https://zalo.me/g/... hoặc Webhook URL" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
+            </div>
+
+            <div class="flex flex-wrap gap-2 pt-2">
+              <button onclick="saveCloudConfig()" class="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold rounded-lg cursor-pointer">Lưu cấu hình</button>
+              <button onclick="downloadVercelJson()" class="px-3.5 py-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer">
+                <i data-lucide="file-code" class="w-3.5 h-3.5"></i> Tải vercel.json
+              </button>
+            </div>
+          </div>
+
+          <!-- Right: Google Apps Script Code (Drive Only) -->
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-800">Mã nguồn Apps Script tạo thư mục Drive (Code.gs)</h3>
+                <p class="text-xs text-slate-500">Chỉ tạo folder Drive &amp; upload giấy tờ, không ghi bảng tính</p>
+              </div>
+              <button onclick="copyGasCode()" class="px-3 py-1.5 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Sao chép Code.gs
+              </button>
+            </div>
+            <pre id="gas-code-box" class="bg-slate-900 text-emerald-300 text-[11px] p-3.5 rounded-xl overflow-auto flex-1 max-h-[380px] leading-relaxed"></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: SYSTEM AUDIT LOG -->
+      <section id="tab-audit" class="hidden space-y-4">
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-bold text-slate-800">Nhật ký hoạt động toàn hệ thống (Audit Log)</h3>
+            <p class="text-xs text-slate-500">Ghi nhận mọi thao tác tạo, sửa, xóa hồ sơ, điều chỉnh hạn, ghim ghi chú và upload giấy tờ</p>
+          </div>
+          <button onclick="clearSystemLogs()" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold rounded-lg cursor-pointer">Xóa bớt log cũ</button>
+        </div>
+        <div id="system-audit-list" class="bg-white rounded-xl border border-slate-200 shadow-sm divide-y divide-slate-100"></div>
+      </section>
+
+      <!-- TAB 5: USER MANAGEMENT -->
+      <section id="tab-users" class="hidden space-y-4">
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-800">Quản lý Tài khoản &amp; Phân quyền Nhân sự</h3>
+            <p class="text-xs text-slate-500">Chỉ tài khoản Quản lý mới có quyền xóa hồ sơ và quản lý nhân sự</p>
+          </div>
+          <button onclick="openAddUserModal()" class="px-3.5 py-2 bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold rounded-lg flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="user-plus" class="w-4 h-4"></i> Thêm tài khoản mới
+          </button>
+        </div>
+        <div id="view-users-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- MODAL: CREATE / EDIT RECORD -->
+  <div id="record-modal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <h3 id="record-modal-title" class="text-sm font-bold">Tiếp nhận Hồ sơ Đất đai Mới</h3>
+        <button onclick="closeRecordModal()" class="text-slate-400 hover:text-white cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <form id="record-form" class="p-5 overflow-y-auto space-y-4 text-xs">
+        <input type="hidden" id="rec-edit-id" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Mã hồ sơ tự động</label>
+            <div class="flex gap-1.5">
+              <input id="rec-code" type="text" required class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono font-bold text-teal-800 bg-teal-50/50" />
+              <button type="button" onclick="regenerateRecordCode()" title="Tạo mã mới" class="px-2.5 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg border border-slate-300 cursor-pointer">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Loại thủ tục địa chính *</label>
+            <select id="rec-type" required class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white">
+              <option value="Đo đạc tách thửa">Đo đạc tách thửa</option>
+              <option value="Cấp đổi / Cấp lại GCN">Cấp đổi / Cấp lại GCN</option>
+              <option value="Cấp GCN lần đầu">Cấp GCN lần đầu</option>
+              <option value="Chuyển nhượng / Tặng cho">Chuyển nhượng / Tặng cho</option>
+              <option value="Thừa kế quyền SDĐ">Thừa kế quyền SDĐ</option>
+              <option value="Chuyển mục đích SDĐ">Chuyển mục đích SDĐ</option>
+              <option value="Đo đạc hiện trạng / Cắm mốc">Đo đạc hiện trạng / Cắm mốc</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Họ tên chủ sử dụng đất *</label>
+            <input id="rec-owner" type="text" required placeholder="Nguyễn Văn A" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Số điện thoại *</label>
+            <input id="rec-phone" type="text" required placeholder="0988xxxxxx" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Số CCCD</label>
+            <input id="rec-cccd" type="text" placeholder="026091xxxxxx" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <div class="sm:col-span-6">
+            <label class="block font-semibold text-slate-700 mb-1">Địa chỉ thửa đất (Xã/Phường, Tỉnh) *</label>
+            <input id="rec-address" type="text" required placeholder="Xã Tam Sơn, Phú Thọ" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block font-semibold text-teal-800 mb-1">Số tờ *</label>
+            <input id="rec-sheet-no" type="text" placeholder="14" class="w-full px-3 py-2 rounded-lg border border-teal-300 bg-teal-50/30 font-semibold" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block font-semibold text-teal-800 mb-1">Số thửa *</label>
+            <input id="rec-parcel-no" type="text" placeholder="128" class="w-full px-3 py-2 rounded-lg border border-teal-300 bg-teal-50/30 font-semibold" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block font-semibold text-slate-700 mb-1">Diện tích (m²)</label>
+            <input id="rec-area" type="text" placeholder="150.5" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Ngày nhận hồ sơ *</label>
+            <input id="rec-receive-date" type="date" onchange="calculateDueDate()" required class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Số ngày xử lý</label>
+            <div class="flex gap-1">
+              <input id="rec-days" type="number" value="15" min="1" oninput="calculateDueDate()" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
+              <button type="button" onclick="setQuickDays(7)" class="px-2 py-1 bg-white border border-slate-300 rounded text-[11px] font-semibold hover:bg-slate-100 cursor-pointer">7d</button>
+              <button type="button" onclick="setQuickDays(15)" class="px-2 py-1 bg-white border border-slate-300 rounded text-[11px] font-semibold hover:bg-slate-100 cursor-pointer">15d</button>
+              <button type="button" onclick="setQuickDays(30)" class="px-2 py-1 bg-white border border-slate-300 rounded text-[11px] font-semibold hover:bg-slate-100 cursor-pointer">30d</button>
+            </div>
+          </div>
+          <div>
+            <label class="block font-semibold text-rose-700 mb-1">Hạn trả kết quả (Tùy chỉnh) *</label>
+            <input id="rec-due-date" type="date" required class="w-full px-3 py-2 rounded-lg border border-rose-300 bg-white font-semibold text-rose-700" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Cán bộ phụ trách</label>
+            <select id="rec-assignee" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"></select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Cộng tác viên (CTV)</label>
+            <input id="rec-ctv" type="text" placeholder="Tên CTV (nếu có)" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Bước xử lý hiện tại</label>
+            <select id="rec-stage" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Tổng chi phí (VNĐ)</label>
+            <input id="rec-total-fee" type="number" value="0" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Đã tạm ứng (VNĐ)</label>
+            <input id="rec-paid-fee" type="number" value="0" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Link Thư mục Drive hồ sơ</label>
+            <input id="rec-drive-link" type="url" placeholder="Tự động lưu vào folder Drive gốc" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          </div>
+        </div>
+
+        <!-- UPLOAD RELATED DOCUMENTS DIRECTLY ON CREATE -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="font-bold text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="paperclip" class="w-3.5 h-3.5 text-teal-700"></i> Đính kèm giấy tờ liên quan ngay khi tiếp nhận (CCCD, Bìa đỏ, Bản vẽ...)
+            </label>
+            <select id="rec-init-doc-category" class="px-2 py-1 rounded border border-slate-300 bg-white text-[11px]">
+              <option value="01_CCCD_Giay_to_tuy_than">01_CCCD_Giay_to_tuy_than</option>
+              <option value="02_GCN_Bia_do_Ho_so_cu">02_GCN_Bia_do_Ho_so_cu</option>
+              <option value="03_Ban_ve_Do_dac_DXF_DWG">03_Ban_ve_Do_dac_DXF_DWG</option>
+              <option value="04_Don_tu_Bien_ban_Giap_ranh">04_Don_tu_Bien_ban_Giap_ranh</option>
+            </select>
+          </div>
+          <input id="rec-init-files" type="file" multiple class="w-full text-[11px] bg-white p-1.5 rounded-lg border border-slate-300" />
+        </div>
+
         <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">Loại thủ tục</label>
-          <input type="text" id="newTitle" value="Cấp đổi / Cấp lại GCN" required class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+          <label class="block font-semibold text-slate-700 mb-1">Ghi chú ban đầu (Tự động ghim nổi bật nếu nhập)</label>
+          <textarea id="rec-initial-note" rows="2" placeholder="Ví dụ: Đất không tranh chấp, hẹn đo sáng thứ 7, thiếu bản sao CCCD vợ..." class="w-full px-3 py-2 rounded-lg border border-slate-300"></textarea>
         </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Chủ sử dụng đất *</label>
-            <input type="text" id="newOwner" required placeholder="VD: Nguyễn Văn A" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">SĐT / CCCD</label>
-            <input type="text" id="newPhone" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
-          </div>
-        </div>
-        <div class="grid grid-cols-3 gap-3">
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Số tờ</label>
-            <input type="text" id="newSheet" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Số thửa</label>
-            <input type="text" id="newParcel" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Diện tích (m²)</label>
-            <input type="number" id="newArea" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
-          </div>
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Địa chỉ thửa đất</label>
-            <input type="text" id="newAddress" placeholder="VD: Vân Trục" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Hạn trả kết quả</label>
-            <input type="date" id="newDeadline" required class="w-full border border-slate-300 rounded-lg px-3 py-2" />
-          </div>
-        </div>
-        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
-          <button type="button" onclick="closeCreateModal()" class="px-4 py-2 rounded-lg bg-slate-100 text-slate-700 font-semibold">Hủy</button>
-          <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-semibold">Tạo mã & Lập thư mục</button>
+
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeRecordModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg cursor-pointer">Hủy</button>
+          <button type="submit" class="px-5 py-2 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-lg shadow-sm cursor-pointer">Lưu hồ sơ</button>
         </div>
       </form>
     </div>
   </div>
 
+  <!-- MODAL: RECORD DETAIL (PIN/DELETE NOTES, CUSTOM DEADLINE, DRIVE FOLDERS, AUDIT HISTORY, ADMIN DELETE) -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="det-code" class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-teal-600 text-white"></span>
+            <span id="det-deadline-badge" class="text-xs font-bold px-2 py-0.5 rounded"></span>
+            <span id="det-pinned-badge" class="hidden text-xs font-bold px-2 py-0.5 rounded bg-amber-400 text-slate-950">📌 Hồ sơ nổi bật</span>
+          </div>
+          <h3 id="det-title" class="text-sm font-bold mt-1">Chi tiết hồ sơ</h3>
+        </div>
+        <button onclick="closeDetailModal()" class="text-slate-400 hover:text-white cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div class="p-5 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-5 text-xs">
+        <!-- Left Col: Info, Custom Deadline, Workflow, Drive & Upload -->
+        <div class="lg:col-span-6 space-y-4">
+          <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
+            <div class="flex justify-between"><span class="text-slate-500">Chủ sử dụng đất:</span><b id="det-owner" class="text-slate-800"></b></div>
+            <div class="flex justify-between"><span class="text-slate-500">Điện thoại / CCCD:</span><b id="det-phone" class="text-slate-800"></b></div>
+            <div class="flex justify-between"><span class="text-slate-500">Số tờ / Số thửa / Diện tích:</span><b id="det-parcel" class="text-teal-800"></b></div>
+            <div class="flex justify-between"><span class="text-slate-500">Địa chỉ:</span><b id="det-address" class="text-slate-800 text-right"></b></div>
+
+            <!-- TÙY CHỈNH NGÀY HẾT HẠN HỒ SƠ -->
+            <div class="flex items-center justify-between pt-1.5 border-t border-slate-200">
+              <span class="text-slate-500">Hạn trả kết quả:</span>
+              <div id="det-due-view" class="flex items-center gap-2">
+                <b id="det-due" class="text-rose-700"></b>
+                <button type="button" onclick="openInlineDeadlineEdit()" class="px-2 py-0.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded text-[11px] font-semibold cursor-pointer">
+                  ✏️ Sửa hạn
+                </button>
+              </div>
+              <div id="det-due-edit" class="hidden items-center gap-1.5">
+                <input id="det-due-input" type="date" class="px-2 py-1 rounded border border-slate-300 bg-white text-xs font-semibold text-slate-800" />
+                <button type="button" onclick="saveInlineDeadlineEdit()" class="px-2.5 py-1 bg-teal-700 hover:bg-teal-800 text-white rounded text-[11px] font-bold cursor-pointer">Lưu</button>
+                <button type="button" onclick="cancelInlineDeadlineEdit()" class="px-2 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded text-[11px] cursor-pointer">Hủy</button>
+              </div>
+            </div>
+
+            <div id="det-finance-row" class="flex justify-between border-t border-slate-200 pt-1.5 mt-1.5">
+              <span class="text-slate-500">Tổng phí / Đã thu / Còn lại:</span>
+              <b id="det-finance" class="text-emerald-700"></b>
+            </div>
+          </div>
+
+          <!-- Workflow Stage Selector -->
+          <div>
+            <label class="block font-bold text-slate-700 mb-1.5">Cập nhật bước xử lý hồ sơ</label>
+            <div id="det-stage-buttons" class="grid grid-cols-1 gap-1.5"></div>
+          </div>
+
+          <!-- Google Drive Tree & Related Documents Upload -->
+          <div class="border border-teal-200 bg-teal-50/40 rounded-xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-teal-900 flex items-center gap-1.5">
+                <i data-lucide="folder-tree" class="w-4 h-4 text-teal-700"></i> Thư mục Google Drive &amp; Giấy tờ liên quan
+              </span>
+              <a id="det-drive-open" href="#" target="_blank" class="text-teal-700 hover:underline font-bold flex items-center gap-1">
+                Mở Drive <i data-lucide="external-link" class="w-3 h-3"></i>
+              </a>
+            </div>
+            <div id="det-drive-tree" class="bg-white rounded-lg p-2.5 border border-teal-100 text-[11px] font-mono text-slate-700 space-y-1"></div>
+
+            <div class="pt-1 space-y-1.5">
+              <label class="block font-semibold text-slate-700">Upload giấy tờ liên quan (CCCD, Sổ đỏ, Bản vẽ, Đơn từ...)</label>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                <select id="det-upload-subfolder" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px]">
+                  <option value="01_CCCD_Giay_to_tuy_than">01_CCCD_Giay_to_tuy_than</option>
+                  <option value="02_GCN_Bia_do_Ho_so_cu">02_GCN_Bia_do_Ho_so_cu</option>
+                  <option value="03_Ban_ve_Do_dac_DXF_DWG">03_Ban_ve_Do_dac_DXF_DWG</option>
+                  <option value="04_Don_tu_Bien_ban_Giap_ranh">04_Don_tu_Bien_ban_Giap_ranh</option>
+                </select>
+                <input id="det-doc-label" type="text" placeholder="Tên giấy tờ (VD: CCCD chồng, Bìa đỏ gốc...)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px]" />
+              </div>
+              <div class="flex gap-2">
+                <input id="det-file-input" type="file" multiple class="text-[11px] flex-1 bg-white p-1 rounded border border-slate-300" />
+                <button type="button" onclick="uploadFilesToDrive()" class="px-3 py-1.5 bg-teal-700 hover:bg-teal-800 text-white font-semibold rounded-lg text-[11px] cursor-pointer">Tải lên Drive</button>
+              </div>
+              <div id="det-uploaded-files" class="mt-2 space-y-1 max-h-36 overflow-y-auto"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Col: Pinned/Deletable Notes & Record History -->
+        <div class="lg:col-span-6 space-y-4">
+          <div class="border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+            <h4 class="font-bold text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="sticky-note" class="w-4 h-4 text-amber-500"></i> Ghi chú &amp; Trao đổi nội bộ (Bấm 📌 để ghim nổi bật hồ sơ)
+            </h4>
+            <div class="flex gap-1.5">
+              <select id="det-note-tag" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px] font-semibold">
+                <option value="Nội nghiệp">Nội nghiệp</option>
+                <option value="Ngoại nghiệp">Ngoại nghiệp</option>
+                <option value="Bổ sung giấy tờ">Bổ sung giấy tờ</option>
+                <option value="Tài chính">Tài chính</option>
+                <option value="Khẩn cấp">Khẩn cấp</option>
+              </select>
+              <input id="det-note-input" type="text" placeholder="Nhập nội dung ghi chú vướng mắc, hẹn khách..." class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300" />
+              <button type="button" onclick="addRecordNote()" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-lg cursor-pointer">Thêm</button>
+            </div>
+            <div id="det-notes-list" class="max-h-52 overflow-y-auto space-y-2 pt-1"></div>
+          </div>
+
+          <div class="border border-slate-200 rounded-xl p-3.5 space-y-2">
+            <h4 class="font-bold text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="history" class="w-4 h-4 text-sky-600"></i> Lịch sử hồ sơ (Audit Trail)
+            </h4>
+            <div id="det-history-list" class="max-h-56 overflow-y-auto space-y-2 border-l-2 border-slate-200 pl-3 ml-1.5"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap gap-1.5">
+          <button onclick="quickExtendDetail(2)" class="px-2.5 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-semibold rounded-lg cursor-pointer">+2 ngày hạn</button>
+          <button onclick="quickExtendDetail(5)" class="px-2.5 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-semibold rounded-lg cursor-pointer">+5 ngày hạn</button>
+          <button onclick="copyZaloSingleDetail()" class="px-2.5 py-1.5 bg-sky-100 hover:bg-sky-200 text-sky-800 text-xs font-semibold rounded-lg cursor-pointer">Copy nhắc Zalo</button>
+          <button onclick="openTemplateForDetail()" class="px-2.5 py-1.5 bg-indigo-100 hover:bg-indigo-200 text-indigo-800 text-xs font-semibold rounded-lg cursor-pointer">Soạn biểu mẫu</button>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-det-delete" onclick="deleteDetailRecord()" class="hidden px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg cursor-pointer flex items-center gap-1">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Xóa hồ sơ
+          </button>
+          <button onclick="editCurrentDetail()" class="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold rounded-lg cursor-pointer">Sửa thông tin</button>
+          <button onclick="markDetailCompleted()" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg cursor-pointer">Hoàn thành &amp; Trả KQ</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD USER -->
+  <div id="user-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4 text-xs">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+        <h3 class="text-sm font-bold text-slate-800">Thêm tài khoản nhân sự / CTV</h3>
+        <button onclick="document.getElementById('user-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form id="user-form" class="space-y-3">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Họ và tên *</label>
+          <input id="usr-fullname" type="text" required placeholder="Nguyễn Văn B" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Tên đăng nhập *</label>
+            <input id="usr-username" type="text" required placeholder="vanb" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Mật khẩu *</label>
+            <input id="usr-password" type="text" value="123456" required class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Vai trò phân quyền</label>
+          <select id="usr-role" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white">
+            <option value="noi_nghiep">Cán bộ Nội nghiệp (Biên tập bản đồ &amp; Hồ sơ)</option>
+            <option value="ngoai_nghiep">Cán bộ Ngoại nghiệp (Đo đạc RTK / Toàn đạc)</option>
+            <option value="ctv">Cộng tác viên (Chỉ xem hồ sơ của mình, ẩn phí)</option>
+            <option value="admin">Quản lý hệ thống (Toàn quyền Thêm/Sửa/Xóa)</option>
+          </select>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="document.getElementById('user-modal').classList.add('hidden')" class="px-3.5 py-2 bg-slate-100 rounded-lg font-semibold cursor-pointer">Hủy</button>
+          <button type="submit" class="px-4 py-2 bg-teal-700 text-white rounded-lg font-bold cursor-pointer">Tạo tài khoản</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2"></div>
+
   <!-- Nạp 2 file JS theo đúng thứ tự -->
-  <script src="utils.js"></script>
+  <script src="data.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
