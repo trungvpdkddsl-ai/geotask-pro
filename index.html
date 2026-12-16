@@ -21,16 +21,16 @@
             <i data-lucide="compass" class="w-7 h-7 text-teal-300"></i>
           </div>
           <span class="inline-block text-[11px] font-bold tracking-wider uppercase px-2.5 py-1 rounded-full bg-teal-500/20 text-teal-200 border border-teal-400/30 mb-3">
-            PHIÊN BẢN GỌN NHẸ 2.3
+            PHIÊN BẢN GỌN NHẸ 2.4
           </span>
           <h1 class="text-2xl font-extrabold tracking-tight">GeoTask <span class="text-teal-300">Pro</span></h1>
           <p class="text-sm text-slate-300 mt-2 leading-relaxed">
-            Hệ thống quản lý hồ sơ địa chính, tách riêng số tờ/số thửa, ghim hồ sơ nổi bật, tùy chỉnh hạn xử lý, soạn thảo biểu mẫu &amp; lưu trữ Google Drive.
+            Hệ thống quản lý hồ sơ địa chính, tách riêng số tờ/số thửa, ghim hồ sơ nổi bật, tùy chỉnh hạn xử lý, bóc tách chi phí &amp; lưu trữ Google Drive.
           </p>
         </div>
         <div class="border-t border-white/10 pt-5 mt-6 space-y-2.5 text-xs text-slate-300">
           <div class="flex items-center gap-2"><i data-lucide="shield-check" class="w-4 h-4 text-teal-400 shrink-0"></i> Phân quyền Quản lý (Toàn quyền Xóa/Sửa) &amp; Nhân viên</div>
-          <div class="flex items-center gap-2"><i data-lucide="folder-plus" class="w-4 h-4 text-teal-400 shrink-0"></i> Tự tạo mã hồ sơ &amp; lưu thư mục Drive mặc định</div>
+          <div class="flex items-center gap-2"><i data-lucide="wallet" class="w-4 h-4 text-teal-400 shrink-0"></i> Bóc tách chi phí đo đạc, công chứng, phong bì &amp; lãi ròng</div>
           <div class="flex items-center gap-2"><i data-lucide="pin" class="w-4 h-4 text-teal-400 shrink-0"></i> Ghim ghi chú làm nổi bật hồ sơ ưu tiên xử lý</div>
         </div>
       </div>
@@ -115,7 +115,7 @@
 
       <!-- TAB 1: RECORDS & DEADLINES -->
       <section id="tab-records" class="space-y-5">
-        <!-- Quick Linked Drive Bar (Gọn nhẹ, đã bỏ Sheets) -->
+        <!-- Quick Linked Drive Bar -->
         <div class="bg-white border border-slate-200 rounded-xl px-4 py-2.5 shadow-2xs flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex flex-wrap items-center gap-3">
             <a id="top-drive-link" href="https://drive.google.com/drive/folders/13o40Ox6mcWQuzK3YCjXRhgwL6eCb2Y-S" target="_blank" class="inline-flex items-center gap-1.5 font-semibold text-teal-700 hover:underline">
@@ -256,7 +256,7 @@
                   <th class="py-3 px-3.5 text-center">Số thửa</th>
                   <th class="py-3 px-3.5">Hạn trả kết quả</th>
                   <th class="py-3 px-3.5">Tiến độ &amp; Cán bộ</th>
-                  <th class="py-3 px-3.5 finance-col">Chi phí (VNĐ)</th>
+                  <th class="py-3 px-3.5 finance-col">Thu / Chi phí / Lãi</th>
                   <th class="py-3 px-3.5 text-right">Thao tác</th>
                 </tr>
               </thead>
@@ -314,7 +314,6 @@
       <!-- TAB 3: GOOGLE DRIVE & ZALO CONFIG -->
       <section id="tab-cloud" class="hidden space-y-5">
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <!-- Left: Connection Config -->
           <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
             <div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
               <div class="w-9 h-9 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center">
@@ -350,7 +349,6 @@
             </div>
           </div>
 
-          <!-- Right: Google Apps Script Code (Drive Only) -->
           <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col">
             <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-3">
               <div>
@@ -371,7 +369,7 @@
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
             <h3 class="text-sm font-bold text-slate-800">Nhật ký hoạt động toàn hệ thống (Audit Log)</h3>
-            <p class="text-xs text-slate-500">Ghi nhận mọi thao tác tạo, sửa, xóa hồ sơ, điều chỉnh hạn, ghim ghi chú và upload giấy tờ</p>
+            <p class="text-xs text-slate-500">Ghi nhận mọi thao tác tạo, sửa, xóa hồ sơ, chi phí, điều chỉnh hạn và upload giấy tờ</p>
           </div>
           <button onclick="clearSystemLogs()" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold rounded-lg cursor-pointer">Xóa bớt log cũ</button>
         </div>
@@ -501,11 +499,11 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label class="block font-semibold text-slate-700 mb-1">Tổng chi phí (VNĐ)</label>
+            <label class="block font-semibold text-slate-700 mb-1">Tổng thu khách (VNĐ)</label>
             <input id="rec-total-fee" type="number" value="0" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
           </div>
           <div>
-            <label class="block font-semibold text-slate-700 mb-1">Đã tạm ứng (VNĐ)</label>
+            <label class="block font-semibold text-slate-700 mb-1">Khách đã tạm ứng (VNĐ)</label>
             <input id="rec-paid-fee" type="number" value="0" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
           </div>
           <div>
@@ -543,9 +541,9 @@
     </div>
   </div>
 
-  <!-- MODAL: RECORD DETAIL (PIN/DELETE NOTES, CUSTOM DEADLINE, DRIVE FOLDERS, AUDIT HISTORY, ADMIN DELETE) -->
+  <!-- MODAL: RECORD DETAIL -->
   <div id="detail-modal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden">
       <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
         <div>
           <div class="flex flex-wrap items-center gap-2">
@@ -559,7 +557,7 @@
       </div>
 
       <div class="p-5 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-5 text-xs">
-        <!-- Left Col: Info, Custom Deadline, Workflow, Drive & Upload -->
+        <!-- Left Col: Info, Custom Deadline, Workflow & Drive -->
         <div class="lg:col-span-6 space-y-4">
           <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
             <div class="flex justify-between"><span class="text-slate-500">Chủ sử dụng đất:</span><b id="det-owner" class="text-slate-800"></b></div>
@@ -581,11 +579,6 @@
                 <button type="button" onclick="saveInlineDeadlineEdit()" class="px-2.5 py-1 bg-teal-700 hover:bg-teal-800 text-white rounded text-[11px] font-bold cursor-pointer">Lưu</button>
                 <button type="button" onclick="cancelInlineDeadlineEdit()" class="px-2 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded text-[11px] cursor-pointer">Hủy</button>
               </div>
-            </div>
-
-            <div id="det-finance-row" class="flex justify-between border-t border-slate-200 pt-1.5 mt-1.5">
-              <span class="text-slate-500">Tổng phí / Đã thu / Còn lại:</span>
-              <b id="det-finance" class="text-emerald-700"></b>
             </div>
           </div>
 
@@ -627,8 +620,75 @@
           </div>
         </div>
 
-        <!-- Right Col: Pinned/Deletable Notes & Record History -->
+        <!-- Right Col: Finance/Expenses + Notes + History -->
         <div class="lg:col-span-6 space-y-4">
+          <!-- BÓC TÁCH CHI PHÍ & DOANH THU HỒ SƠ -->
+          <div id="det-finance-section" class="border border-emerald-200 bg-emerald-50/40 rounded-xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h4 class="font-bold text-emerald-950 flex items-center gap-1.5">
+                <i data-lucide="wallet" class="w-4 h-4 text-emerald-700"></i> Chi tiết Doanh thu &amp; Chi phí thực hiện
+              </h4>
+              <button type="button" onclick="toggleEditRevenueBox()" class="px-2 py-0.5 bg-white border border-emerald-300 hover:bg-emerald-100 text-emerald-800 rounded text-[11px] font-semibold cursor-pointer">
+                ✏️ Sửa thu khách
+              </button>
+            </div>
+
+            <!-- Sửa nhanh Tổng thu & Đã tạm ứng -->
+            <div id="det-rev-edit-box" class="hidden bg-white p-2.5 rounded-lg border border-emerald-300 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+              <div class="sm:col-span-5">
+                <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Tổng thu khách (VNĐ)</label>
+                <input id="det-edit-total-fee" type="number" min="0" class="w-full px-2 py-1 rounded border border-slate-300 text-xs font-bold" />
+              </div>
+              <div class="sm:col-span-5">
+                <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Khách đã tạm ứng (VNĐ)</label>
+                <input id="det-edit-paid-fee" type="number" min="0" class="w-full px-2 py-1 rounded border border-slate-300 text-xs font-bold" />
+              </div>
+              <div class="sm:col-span-2 flex gap-1">
+                <button type="button" onclick="saveRevenueEdit()" class="w-full py-1 bg-emerald-700 hover:bg-emerald-800 text-white rounded text-[11px] font-bold cursor-pointer">Lưu</button>
+              </div>
+            </div>
+
+            <!-- Bảng tổng hợp 4 chỉ số tài chính -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+              <div class="bg-white p-2 rounded-lg border border-slate-200">
+                <div class="text-[10px] text-slate-500">Tổng thu khách</div>
+                <div id="fin-total-rev" class="font-bold text-slate-900 text-xs mt-0.5">0đ</div>
+              </div>
+              <div class="bg-white p-2 rounded-lg border border-slate-200">
+                <div class="text-[10px] text-slate-500">Khách còn nợ</div>
+                <div id="fin-remain-rev" class="font-bold text-amber-700 text-xs mt-0.5">0đ</div>
+              </div>
+              <div class="bg-white p-2 rounded-lg border border-slate-200">
+                <div class="text-[10px] text-slate-500">Tổng chi phí</div>
+                <div id="fin-total-exp" class="font-bold text-rose-600 text-xs mt-0.5">0đ</div>
+              </div>
+              <div class="bg-white p-2 rounded-lg border border-emerald-300">
+                <div class="text-[10px] text-emerald-700 font-semibold">Lợi nhuận ròng</div>
+                <div id="fin-net-profit" class="font-extrabold text-emerald-700 text-xs mt-0.5">0đ</div>
+              </div>
+            </div>
+
+            <!-- Form thêm từng khoản chi phí -->
+            <div class="flex flex-wrap sm:flex-nowrap gap-1.5 pt-1">
+              <input id="exp-name-input" list="expense-presets" type="text" placeholder="Khoản chi (VD: Đo đạc, Công chứng, Phong bì...)" class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
+              <datalist id="expense-presets">
+                <option value="Chi phí đo đạc ngoại nghiệp"></option>
+                <option value="Tiền công chứng / Chứng thực"></option>
+                <option value="Tiền phong bì / Ngoại giao"></option>
+                <option value="Phí thẩm định / Nộp 1 cửa"></option>
+                <option value="Thuế / Lệ phí trước bạ"></option>
+                <option value="In ấn bản vẽ / Trích lục"></option>
+                <option value="Hoa hồng Cộng tác viên"></option>
+              </datalist>
+              <input id="exp-amount-input" type="number" min="0" step="1000" placeholder="Số tiền (VNĐ)" class="w-32 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold" />
+              <button type="button" onclick="addRecordExpense()" class="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-lg text-xs shrink-0 cursor-pointer">+ Chi</button>
+            </div>
+
+            <!-- Danh sách các khoản chi phí đã nhập -->
+            <div id="det-expenses-list" class="max-h-36 overflow-y-auto space-y-1"></div>
+          </div>
+
+          <!-- Notes Section -->
           <div class="border border-slate-200 rounded-xl p-3.5 space-y-2.5">
             <h4 class="font-bold text-slate-800 flex items-center gap-1.5">
               <i data-lucide="sticky-note" class="w-4 h-4 text-amber-500"></i> Ghi chú &amp; Trao đổi nội bộ (Bấm 📌 để ghim nổi bật hồ sơ)
@@ -644,14 +704,15 @@
               <input id="det-note-input" type="text" placeholder="Nhập nội dung ghi chú vướng mắc, hẹn khách..." class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300" />
               <button type="button" onclick="addRecordNote()" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-lg cursor-pointer">Thêm</button>
             </div>
-            <div id="det-notes-list" class="max-h-52 overflow-y-auto space-y-2 pt-1"></div>
+            <div id="det-notes-list" class="max-h-44 overflow-y-auto space-y-2 pt-1"></div>
           </div>
 
+          <!-- Record Audit History -->
           <div class="border border-slate-200 rounded-xl p-3.5 space-y-2">
             <h4 class="font-bold text-slate-800 flex items-center gap-1.5">
               <i data-lucide="history" class="w-4 h-4 text-sky-600"></i> Lịch sử hồ sơ (Audit Trail)
             </h4>
-            <div id="det-history-list" class="max-h-56 overflow-y-auto space-y-2 border-l-2 border-slate-200 pl-3 ml-1.5"></div>
+            <div id="det-history-list" class="max-h-44 overflow-y-auto space-y-2 border-l-2 border-slate-200 pl-3 ml-1.5"></div>
           </div>
         </div>
       </div>

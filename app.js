@@ -13,6 +13,21 @@ let state = {
   activeDetailId: null
 };
 
+// Chuẩn hóa mọi định dạng ngày về YYYY-MM-DD (Fix lỗi Tue Dec 22 / NaN ngày)
+function normalizeIsoDate(rawVal) {
+  if (!rawVal) return offsetDateStr(7);
+  const str = String(rawVal).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+  const parsed = new Date(str);
+  if (!isNaN(parsed.getTime())) {
+    const y = parsed.getFullYear();
+    const m = String(parsed.getMonth() + 1).padStart(2, '0');
+    const d = String(parsed.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  return offsetDateStr(7);
+}
+
 function loadAllState() {
   try {
     const savedUsers = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS));
@@ -20,12 +35,18 @@ function loadAllState() {
     if (!savedUsers) localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(state.users));
 
     const savedRecords = JSON.parse(localStorage.getItem(STORAGE_KEYS.RECORDS));
-    state.records = (Array.isArray(savedRecords) && savedRecords.length > 0) ? savedRecords : getSeedRecords();
-    if (!savedRecords) localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(state.records));
+    const rawList = (Array.isArray(savedRecords) && savedRecords.length > 0) ? savedRecords : getSeedRecords();
+    state.records = rawList.map(r => ({
+      ...r,
+      receiveDate: normalizeIsoDate(r.receiveDate),
+      dueDate: normalizeIsoDate(r.dueDate),
+      expenses: Array.isArray(r.expenses) ? r.expenses : []
+    }));
+    saveAllState();
 
     const savedLogs = JSON.parse(localStorage.getItem(STORAGE_KEYS.LOGS));
     state.logs = Array.isArray(savedLogs) ? savedLogs : [
-      { time: new Date().toLocaleString('vi-VN'), user: 'Hệ thống', text: 'Khởi tạo dữ liệu GeoTask Pro v2.3.' }
+      { time: new Date().toLocaleString('vi-VN'), user: 'Hệ thống', text: 'Khởi tạo dữ liệu GeoTask Pro v2.4.' }
     ];
 
     const savedConfig = JSON.parse(localStorage.getItem(STORAGE_KEYS.CONFIG));
@@ -79,6 +100,10 @@ function isAdminUser() {
 
 function hasPinnedNotes(rec) {
   return Array.isArray(rec.notes) && rec.notes.some(n => n.pinned);
+}
+
+function getTotalExpense(rec) {
+  return (rec.expenses || []).reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
 }
 
 // AUTHENTICATION
@@ -151,9 +176,10 @@ function getDeadlineMeta(rec) {
   if (rec.stage === WORKFLOW_STAGES[4]) {
     return { status: 'completed', diff: 999, label: 'Đã trả kết quả', badgeClass: 'bg-emerald-100 text-emerald-800 border border-emerald-200' };
   }
+  const isoDue = normalizeIsoDate(rec.dueDate);
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const due = new Date(rec.dueDate + 'T00:00:00');
+  const due = new Date(isoDue + 'T00:00:00');
   const diff = Math.round((due - today) / (1000 * 60 * 60 * 24));
   if (diff < 0) {
     return { status: 'overdue', diff, label: `Quá hạn ${Math.abs(diff)} ngày`, badgeClass: 'bg-rose-100 text-rose-800 border border-rose-300 font-bold' };
@@ -255,7 +281,6 @@ function renderRecords() {
     }
     return true;
   }).sort((a, b) => {
-    // Ưu tiên đẩy hồ sơ có ghim nổi bật lên đầu danh sách, sau đó sắp theo hạn xử lý
     const pinDiff = (hasPinnedNotes(b) ? 1 : 0) - (hasPinnedNotes(a) ? 1 : 0);
     if (pinDiff !== 0) return pinDiff;
     return getDeadlineMeta(a).diff - getDeadlineMeta(b).diff;
@@ -278,7 +303,9 @@ function renderRecords() {
       const pinnedNotes = (r.notes || []).filter(n => n.pinned);
       const isPinnedRecord = pinnedNotes.length > 0;
       const displayNote = pinnedNotes[0] || (r.notes || [])[0];
-      const remainFee = Math.max(0, (Number(r.totalFee) || 0) - (Number(r.paidFee) || 0));
+      const totalRev = Number(r.totalFee) || 0;
+      const totalExp = getTotalExpense(r);
+      const netProfit = totalRev - totalExp;
       const driveUrl = (r.drive && r.drive.url) ? r.drive.url : DEFAULT_DRIVE_FOLDER_URL;
       const docCount = (r.drive && r.drive.files) ? r.drive.files.length : 0;
 
@@ -314,14 +341,13 @@ function renderRecords() {
             <div class="text-[11px] text-slate-500 mt-0.5">PT: ${staffName}${r.ctv ? ` • CTV: ${r.ctv}` : ''}</div>
           </td>
           <td class="py-3 px-3.5 align-top ${isCtv ? 'hidden' : ''}">
-            <div class="font-bold text-slate-800">${formatMoney(r.totalFee)}</div>
-            <div class="text-[11px] ${remainFee > 0 ? 'text-rose-600 font-semibold' : 'text-emerald-600'}">
-              ${remainFee > 0 ? 'Còn thu: ' + formatMoney(remainFee) : 'Đã thu đủ'}
-            </div>
+            <div class="font-bold text-slate-800">Thu: ${formatMoney(totalRev)}</div>
+            <div class="text-[11px] text-rose-600">Chi: ${formatMoney(totalExp)}</div>
+            <div class="text-[11px] font-bold ${netProfit >= 0 ? 'text-emerald-700' : 'text-rose-700'}">Lãi: ${formatMoney(netProfit)}</div>
           </td>
           <td class="py-3 px-3.5 align-top text-right">
             <div class="inline-flex items-center gap-1">
-              <button onclick="openDetailModal('${r.id}')" title="Chi tiết, Upload giấy tờ & Ghi chú" class="px-2.5 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-800 font-semibold rounded-lg cursor-pointer">Chi tiết</button>
+              <button onclick="openDetailModal('${r.id}')" title="Chi tiết, Chi phí & Ghi chú" class="px-2.5 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-800 font-semibold rounded-lg cursor-pointer">Chi tiết</button>
               ${meta.status !== 'completed' ? `<button onclick="quickExtendRecord('${r.id}', 3)" title="Gia hạn thêm 3 ngày" class="px-2 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold rounded-lg cursor-pointer">+3d</button>` : ''}
               <button onclick="copyZaloSingle('${r.id}')" title="Sao chép nhắc hạn Zalo" class="p-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 rounded-lg cursor-pointer"><i data-lucide="send" class="w-3.5 h-3.5"></i></button>
               ${canDelete ? `<button onclick="deleteRecordById('${r.id}')" title="Xóa hồ sơ (Quyền Quản lý)" class="p-1.5 bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white rounded-lg transition cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
@@ -471,9 +497,9 @@ document.getElementById('record-form').addEventListener('submit', async function
     sheetNo: document.getElementById('rec-sheet-no').value.trim(),
     parcelNo: document.getElementById('rec-parcel-no').value.trim(),
     area: document.getElementById('rec-area').value.trim(),
-    receiveDate: document.getElementById('rec-receive-date').value,
+    receiveDate: normalizeIsoDate(document.getElementById('rec-receive-date').value),
     days: parseInt(document.getElementById('rec-days').value || '15', 10),
-    dueDate: document.getElementById('rec-due-date').value,
+    dueDate: normalizeIsoDate(document.getElementById('rec-due-date').value),
     assignee: document.getElementById('rec-assignee').value,
     ctv: document.getElementById('rec-ctv').value.trim(),
     stage: document.getElementById('rec-stage').value,
@@ -509,6 +535,7 @@ document.getElementById('record-form').addEventListener('submit', async function
     const newRec = {
       id: 'rec-' + Date.now(),
       ...payload,
+      expenses: [],
       drive: driveMeta,
       notes: initialNote ? [{ id: 'n-' + Date.now(), tag: 'Nội nghiệp', text: initialNote, author: actor, time: nowStr, pinned: true }] : [],
       history: [{
@@ -572,12 +599,13 @@ document.getElementById('record-form').addEventListener('submit', async function
   }
 });
 
-// DETAIL MODAL (PIN/DELETE NOTES, CUSTOM DEADLINE, HISTORY, DRIVE, ADMIN DELETE)
+// DETAIL MODAL
 function openDetailModal(id) {
   const rec = state.records.find(r => r.id === id);
   if (!rec) return;
   state.activeDetailId = id;
   cancelInlineDeadlineEdit();
+  document.getElementById('det-rev-edit-box').classList.add('hidden');
 
   const meta = getDeadlineMeta(rec);
   const isCtv = state.currentUser && state.currentUser.role === 'ctv';
@@ -601,13 +629,12 @@ function openDetailModal(id) {
   const delBtn = document.getElementById('btn-det-delete');
   if (delBtn) delBtn.classList.toggle('hidden', !isAdminUser());
 
-  const finRow = document.getElementById('det-finance-row');
+  const finSection = document.getElementById('det-finance-section');
   if (isCtv) {
-    finRow.classList.add('hidden');
+    finSection.classList.add('hidden');
   } else {
-    finRow.classList.remove('hidden');
-    const remain = Math.max(0, (Number(rec.totalFee) || 0) - (Number(rec.paidFee) || 0));
-    document.getElementById('det-finance').textContent = `${formatMoney(rec.totalFee)} / ${formatMoney(rec.paidFee)} / Còn ${formatMoney(remain)}`;
+    finSection.classList.remove('hidden');
+    renderDetailFinance(rec);
   }
 
   document.getElementById('det-stage-buttons').innerHTML = WORKFLOW_STAGES.map(st => {
@@ -657,11 +684,150 @@ function closeDetailModal() {
   state.activeDetailId = null;
 }
 
+// QUẢN LÝ CHI PHÍ & DOANH THU TỪNG HỒ SƠ
+function renderDetailFinance(rec) {
+  const totalRev = Number(rec.totalFee) || 0;
+  const paidRev = Number(rec.paidFee) || 0;
+  const remainRev = Math.max(0, totalRev - paidRev);
+  const totalExp = getTotalExpense(rec);
+  const netProfit = totalRev - totalExp;
+
+  document.getElementById('fin-total-rev').textContent = formatMoney(totalRev);
+  document.getElementById('fin-remain-rev').textContent = formatMoney(remainRev);
+  document.getElementById('fin-total-exp').textContent = formatMoney(totalExp);
+  const profitEl = document.getElementById('fin-net-profit');
+  profitEl.textContent = formatMoney(netProfit);
+  profitEl.className = `font-extrabold text-xs mt-0.5 ${netProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'}`;
+
+  const listBox = document.getElementById('det-expenses-list');
+  const expenses = rec.expenses || [];
+  if (expenses.length === 0) {
+    listBox.innerHTML = '<p class="text-[11px] text-slate-400 italic py-1">Chưa ghi nhận khoản chi phí nào (đo đạc, công chứng, phong bì...).</p>';
+    return;
+  }
+
+  listBox.innerHTML = expenses.map(exp => `
+    <div class="bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 flex items-center justify-between gap-2 text-xs">
+      <div class="truncate">
+        <span class="font-semibold text-slate-800">${exp.name}</span>
+        <span class="text-[10px] text-slate-400 ml-1">(${exp.author} • ${exp.time})</span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="font-bold text-rose-600">-${formatMoney(exp.amount)}</span>
+        <button type="button" onclick="deleteRecordExpense('${exp.id}')" title="Xóa khoản chi" class="text-slate-400 hover:text-rose-600 cursor-pointer">🗑️</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function toggleEditRevenueBox() {
+  const rec = state.records.find(r => r.id === state.activeDetailId);
+  if (!rec) return;
+  const box = document.getElementById('det-rev-edit-box');
+  const willOpen = box.classList.contains('hidden');
+  if (willOpen) {
+    document.getElementById('det-edit-total-fee').value = Number(rec.totalFee) || 0;
+    document.getElementById('det-edit-paid-fee').value = Number(rec.paidFee) || 0;
+    box.classList.remove('hidden');
+    box.classList.add('grid');
+  } else {
+    box.classList.add('hidden');
+    box.classList.remove('grid');
+  }
+}
+
+function saveRevenueEdit() {
+  const rec = state.records.find(r => r.id === state.activeDetailId);
+  if (!rec) return;
+  const newTotal = Math.max(0, Number(document.getElementById('det-edit-total-fee').value) || 0);
+  const newPaid = Math.max(0, Number(document.getElementById('det-edit-paid-fee').value) || 0);
+
+  rec.totalFee = newTotal;
+  rec.paidFee = newPaid;
+
+  const nowStr = new Date().toLocaleString('vi-VN');
+  const actor = state.currentUser ? state.currentUser.fullName : 'Cán bộ';
+  rec.history.unshift({
+    time: nowStr,
+    user: actor,
+    action: `Cập nhật doanh thu hồ sơ: Tổng thu ${formatMoney(newTotal)} (Đã tạm ứng ${formatMoney(newPaid)}).`
+  });
+  pushSystemLog(`Cập nhật thu khách hồ sơ ${rec.code}: ${formatMoney(newTotal)}.`);
+  saveAllState();
+  document.getElementById('det-rev-edit-box').classList.add('hidden');
+  renderDetailFinance(rec);
+  renderDetailHistory(rec);
+  renderRecords();
+  showToast('Đã cập nhật số tiền thu khách!');
+}
+
+function addRecordExpense() {
+  const rec = state.records.find(r => r.id === state.activeDetailId);
+  const nameInput = document.getElementById('exp-name-input');
+  const amountInput = document.getElementById('exp-amount-input');
+  const name = nameInput.value.trim();
+  const amount = Number(amountInput.value);
+
+  if (!rec || !name || isNaN(amount) || amount <= 0) {
+    showToast('Vui lòng nhập tên khoản chi và số tiền hợp lệ!');
+    return;
+  }
+
+  const nowStr = new Date().toLocaleString('vi-VN');
+  const actor = state.currentUser ? state.currentUser.fullName : 'Cán bộ';
+  rec.expenses = rec.expenses || [];
+  rec.expenses.unshift({
+    id: 'exp-' + Date.now(),
+    name,
+    amount,
+    author: actor,
+    time: nowStr
+  });
+
+  rec.history.unshift({
+    time: nowStr,
+    user: actor,
+    action: `Thêm khoản chi phí [${name}]: ${formatMoney(amount)}.`
+  });
+  pushSystemLog(`Thêm chi phí "${name}" (${formatMoney(amount)}) vào hồ sơ ${rec.code}.`);
+
+  nameInput.value = '';
+  amountInput.value = '';
+  saveAllState();
+  renderDetailFinance(rec);
+  renderDetailHistory(rec);
+  renderRecords();
+  showToast(`Đã thêm chi phí "${name}": ${formatMoney(amount)}`);
+}
+
+function deleteRecordExpense(expId) {
+  const rec = state.records.find(r => r.id === state.activeDetailId);
+  if (!rec) return;
+  const target = (rec.expenses || []).find(e => e.id === expId);
+  if (!target) return;
+  if (!confirm(`Xóa khoản chi "${target.name}" (${formatMoney(target.amount)})?`)) return;
+
+  rec.expenses = (rec.expenses || []).filter(e => e.id !== expId);
+  const nowStr = new Date().toLocaleString('vi-VN');
+  const actor = state.currentUser ? state.currentUser.fullName : 'Cán bộ';
+  rec.history.unshift({
+    time: nowStr,
+    user: actor,
+    action: `Xóa khoản chi phí [${target.name}]: ${formatMoney(target.amount)}.`
+  });
+  pushSystemLog(`Xóa chi phí "${target.name}" tại hồ sơ ${rec.code}.`);
+  saveAllState();
+  renderDetailFinance(rec);
+  renderDetailHistory(rec);
+  renderRecords();
+  showToast('Đã xóa khoản chi phí!');
+}
+
 // TÙY CHỈNH NGÀY HẾT HẠN HỒ SƠ TRỰC TIẾP TRONG CHI TIẾT
 function openInlineDeadlineEdit() {
   const rec = state.records.find(r => r.id === state.activeDetailId);
   if (!rec) return;
-  document.getElementById('det-due-input').value = rec.dueDate || offsetDateStr(7);
+  document.getElementById('det-due-input').value = normalizeIsoDate(rec.dueDate);
   document.getElementById('det-due-view').classList.add('hidden');
   document.getElementById('det-due-edit').classList.remove('hidden');
   document.getElementById('det-due-edit').classList.add('flex');
@@ -684,7 +850,7 @@ function saveInlineDeadlineEdit() {
 
   const oldStr = formatDateVN(rec.dueDate);
   const newStr = formatDateVN(newDue);
-  rec.dueDate = newDue;
+  rec.dueDate = normalizeIsoDate(newDue);
 
   const nowStr = new Date().toLocaleString('vi-VN');
   const actor = state.currentUser ? state.currentUser.fullName : 'Cán bộ';
@@ -814,7 +980,7 @@ function updateDetailStage(newStage) {
 function quickExtendRecord(id, extraDays) {
   const rec = state.records.find(r => r.id === id);
   if (!rec) return;
-  const d = new Date(rec.dueDate + 'T00:00:00');
+  const d = new Date(normalizeIsoDate(rec.dueDate) + 'T00:00:00');
   d.setDate(d.getDate() + extraDays);
   rec.dueDate = d.toISOString().split('T')[0];
   const nowStr = new Date().toLocaleString('vi-VN');
@@ -850,9 +1016,9 @@ function editCurrentDetail() {
   document.getElementById('rec-sheet-no').value = rec.sheetNo || '';
   document.getElementById('rec-parcel-no').value = rec.parcelNo || '';
   document.getElementById('rec-area').value = rec.area || '';
-  document.getElementById('rec-receive-date').value = rec.receiveDate;
+  document.getElementById('rec-receive-date').value = normalizeIsoDate(rec.receiveDate);
   document.getElementById('rec-days').value = rec.days || 15;
-  document.getElementById('rec-due-date').value = rec.dueDate;
+  document.getElementById('rec-due-date').value = normalizeIsoDate(rec.dueDate);
   document.getElementById('rec-assignee').value = rec.assignee;
   document.getElementById('rec-ctv').value = rec.ctv || '';
   document.getElementById('rec-stage').value = rec.stage;
@@ -932,6 +1098,10 @@ function exportToExcel() {
   const rows = getVisibleRecords().map((r, idx) => {
     const meta = getDeadlineMeta(r);
     const staff = state.users.find(u => u.username === r.assignee);
+    const totalRev = Number(r.totalFee || 0);
+    const totalExp = getTotalExpense(r);
+    const expSummary = (r.expenses || []).map(e => `${e.name}: ${e.amount.toLocaleString('vi-VN')}đ`).join('; ');
+
     return {
       'STT': idx + 1,
       'Mã hồ sơ': r.code,
@@ -949,25 +1119,22 @@ function exportToExcel() {
       'Bước xử lý': r.stage,
       'Cán bộ phụ trách': staff ? staff.fullName : r.assignee,
       'Cộng tác viên': r.ctv || '',
-      'Tổng chi phí': Number(r.totalFee || 0),
+      'Tổng thu khách': totalRev,
       'Đã tạm ứng': Number(r.paidFee || 0),
-      'Còn phải thu': Math.max(0, Number(r.totalFee || 0) - Number(r.paidFee || 0)),
+      'Còn phải thu': Math.max(0, totalRev - Number(r.paidFee || 0)),
+      'Tổng chi phí': totalExp,
+      'Lợi nhuận ròng': totalRev - totalExp,
+      'Chi tiết khoản chi': expSummary,
       'Thư mục Drive': (r.drive && r.drive.parentName) || ''
     };
   });
 
   const ws = XLSX.utils.json_to_sheet(rows);
-  ws['!cols'] = [
-    { wch: 5 }, { wch: 18 }, { wch: 24 }, { wch: 22 }, { wch: 14 },
-    { wch: 15 }, { wch: 28 }, { wch: 10 }, { wch: 10 }, { wch: 12 }, { wch: 13 },
-    { wch: 14 }, { wch: 18 }, { wch: 28 }, { wch: 20 }, { wch: 16 },
-    { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 32 }
-  ];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'TheoDoiHoSo');
   const today = new Date().toISOString().slice(0, 10);
   XLSX.writeFile(wb, `Bao_Cao_Ho_So_Dat_Dai_${today}.xlsx`);
-  pushSystemLog('Xuất báo cáo danh sách hồ sơ ra tệp Excel (.xlsx).');
+  pushSystemLog('Xuất báo cáo danh sách hồ sơ & chi phí ra tệp Excel (.xlsx).');
   showToast('Đã xuất tệp Excel (.xlsx) thành công!');
 }
 
@@ -1303,9 +1470,9 @@ function switchMainTab(tabName) {
 }
 
 function formatDateVN(isoStr) {
-  if (!isoStr) return '---';
-  const parts = isoStr.split('-');
-  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : isoStr;
+  const cleanIso = normalizeIsoDate(isoStr);
+  const parts = cleanIso.split('-');
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : cleanIso;
 }
 
 function formatMoney(num) {
