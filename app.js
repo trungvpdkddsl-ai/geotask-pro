@@ -10,22 +10,51 @@ let state = {
   currentUser: null,
   quickFilter: 'all',
   viewMode: 'table',
-  activeDetailId: null
+  activeDetailId: null,
+  lastUpdatedAt: 0,
+  isSyncing: false
 };
+
+// Đọc tham số cấu hình đồng bộ nếu mở bằng link chia sẻ sang điện thoại (?gas=...&drive=...)
+function applyUrlConfigParams() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const gasParam = params.get('gas');
+    const driveParam = params.get('drive');
+    const zaloParam = params.get('zalo');
+    let changed = false;
+    if (gasParam) {
+      state.config.gasUrl = decodeURIComponent(gasParam);
+      changed = true;
+    }
+    if (driveParam) {
+      state.config.driveFolderUrl = decodeURIComponent(driveParam);
+      changed = true;
+    }
+    if (zaloParam) {
+      state.config.zaloWebhook = decodeURIComponent(zaloParam);
+      changed = true;
+    }
+    if (changed) {
+      localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(state.config));
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  } catch (e) {
+    console.warn('URL param parse:', e);
+  }
+}
 
 // Chuẩn hóa số điện thoại: luôn giữ số 0 ở đầu (VD: 988123456 -> 0988123456)
 function normalizePhone(rawPhone) {
   if (rawPhone === null || rawPhone === undefined) return '';
   let str = String(rawPhone).trim();
   if (!str) return '';
-  // Nếu chỉ toàn chữ số, dài 9-10 ký tự và thiếu số 0 ở đầu -> tự thêm '0'
   if (/^[1-9]\d{8,9}$/.test(str)) {
     str = '0' + str;
   }
   return str;
 }
 
-// Chuẩn hóa mọi định dạng ngày về YYYY-MM-DD
 function normalizeIsoDate(rawVal) {
   if (!rawVal) return offsetDateStr(7);
   const str = String(rawVal).trim();
@@ -40,28 +69,20 @@ function normalizeIsoDate(rawVal) {
   return offsetDateStr(7);
 }
 
+function sanitizeRecordsList(list) {
+  return (Array.isArray(list) ? list : []).map(r => ({
+    ...r,
+    phone: normalizePhone(r.phone),
+    receiveDate: normalizeIsoDate(r.receiveDate),
+    dueDate: normalizeIsoDate(r.dueDate),
+    expenses: Array.isArray(r.expenses) ? r.expenses : [],
+    notes: Array.isArray(r.notes) ? r.notes : [],
+    history: Array.isArray(r.history) ? r.history : []
+  }));
+}
+
 function loadAllState() {
   try {
-    const savedUsers = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS));
-    state.users = (Array.isArray(savedUsers) && savedUsers.length > 0) ? savedUsers : DEFAULT_USERS;
-    if (!savedUsers) localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(state.users));
-
-    const savedRecords = JSON.parse(localStorage.getItem(STORAGE_KEYS.RECORDS));
-    const rawList = (Array.isArray(savedRecords) && savedRecords.length > 0) ? savedRecords : getSeedRecords();
-    state.records = rawList.map(r => ({
-      ...r,
-      phone: normalizePhone(r.phone),
-      receiveDate: normalizeIsoDate(r.receiveDate),
-      dueDate: normalizeIsoDate(r.dueDate),
-      expenses: Array.isArray(r.expenses) ? r.expenses : []
-    }));
-    saveAllState();
-
-    const savedLogs = JSON.parse(localStorage.getItem(STORAGE_KEYS.LOGS));
-    state.logs = Array.isArray(savedLogs) ? savedLogs : [
-      { time: new Date().toLocaleString('vi-VN'), user: 'Hệ thống', text: 'Khởi tạo dữ liệu GeoTask Pro v2.5.' }
-    ];
-
     const savedConfig = JSON.parse(localStorage.getItem(STORAGE_KEYS.CONFIG));
     if (savedConfig) {
       state.config = {
@@ -70,6 +91,21 @@ function loadAllState() {
         driveFolderUrl: savedConfig.driveFolderUrl || DEFAULT_DRIVE_FOLDER_URL
       };
     }
+    applyUrlConfigParams();
+
+    const savedUsers = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS));
+    state.users = (Array.isArray(savedUsers) && savedUsers.length > 0) ? savedUsers : DEFAULT_USERS;
+    if (!savedUsers) localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(state.users));
+
+    const savedRecords = JSON.parse(localStorage.getItem(STORAGE_KEYS.RECORDS));
+    const rawList = (Array.isArray(savedRecords) && savedRecords.length > 0) ? savedRecords : getSeedRecords();
+    state.records = sanitizeRecordsList(rawList);
+    state.lastUpdatedAt = Number(localStorage.getItem('geotask_pro_last_updated') || 0);
+
+    const savedLogs = JSON.parse(localStorage.getItem(STORAGE_KEYS.LOGS));
+    state.logs = Array.isArray(savedLogs) ? savedLogs : [
+      { time: new Date().toLocaleString('vi-VN'), user: 'Hệ thống', text: 'Khởi tạo dữ liệu GeoTask Pro v2.6.' }
+    ];
 
     const savedSession = JSON.parse(localStorage.getItem(STORAGE_KEYS.SESSION));
     if (savedSession && savedSession.username) {
@@ -82,12 +118,169 @@ function loadAllState() {
   }
 }
 
-function saveAllState() {
+// Lưu cục bộ & tự động đẩy đồng bộ lên Cloud cho thiết bị khác
+function saveAllState(skipCloudPush = false) {
   localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(state.users));
   localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(state.records));
   localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(state.logs));
   localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(state.config));
+
+  if (!skipCloudPush) {
+    state.lastUpdatedAt = Date.now();
+    localStorage.setItem('geotask_pro_last_updated', String(state.lastUpdatedAt));
+    scheduleCloudPush();
+  }
 }
+
+// =========================================================================
+// ĐỒNG BỘ 2 CHIỀU TRỰC TIẾP GIỮA MÁY TÍNH & ĐIỆN THOẠI (CLOUD REALTIME SYNC)
+// =========================================================================
+function updateSyncIndicator(mode, label) {
+  const btn = document.getElementById('sync-status-btn');
+  const dot = document.getElementById('sync-dot');
+  const txt = document.getElementById('sync-status-text');
+  if (!btn || !dot || !txt) return;
+
+  txt.textContent = label;
+  if (mode === 'synced') {
+    btn.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 font-semibold flex items-center gap-1.5 cursor-pointer hover:bg-emerald-500/30 transition';
+    dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+  } else if (mode === 'syncing') {
+    btn.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/40 font-semibold flex items-center gap-1.5 cursor-pointer transition';
+    dot.className = 'w-2 h-2 rounded-full bg-sky-400 animate-ping';
+  } else if (mode === 'error') {
+    btn.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-200 border border-rose-400/40 font-semibold flex items-center gap-1.5 cursor-pointer transition';
+    dot.className = 'w-2 h-2 rounded-full bg-rose-400';
+  } else {
+    btn.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/40 font-semibold flex items-center gap-1.5 cursor-pointer hover:bg-amber-500/30 transition';
+    dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+  }
+}
+
+function scheduleCloudPush() {
+  if (!state.config.gasUrl) {
+    updateSyncIndicator('off', 'Chưa bật đồng bộ Cloud');
+    return;
+  }
+  clearTimeout(window._cloudPushTimer);
+  window._cloudPushTimer = setTimeout(() => {
+    pushToCloud();
+  }, 600);
+}
+
+async function pushToCloud() {
+  if (!state.config.gasUrl) return;
+  updateSyncIndicator('syncing', 'Đang đồng bộ lên Cloud...');
+  try {
+    const resp = await fetch(state.config.gasUrl, {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'syncPush',
+        rootFolderId: extractDriveFolderId(state.config.driveFolderUrl),
+        updatedAt: state.lastUpdatedAt,
+        records: state.records,
+        users: state.users,
+        logs: state.logs
+      })
+    });
+    const data = await resp.json();
+    if (data && data.status === 'ok') {
+      const timeStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      updateSyncIndicator('synced', `Đã đồng bộ (${timeStr})`);
+    } else {
+      updateSyncIndicator('error', 'Lỗi đồng bộ Cloud');
+    }
+  } catch (err) {
+    console.warn('Cloud push error:', err);
+    updateSyncIndicator('error', 'Mất kết nối Cloud');
+  }
+}
+
+async function pullFromCloud(notifyUser = false) {
+  if (!state.config.gasUrl || state.isSyncing) {
+    if (!state.config.gasUrl && notifyUser) {
+      switchMainTab('cloud');
+      showToast('Hãy dán URL Web App Google Apps Script để bật đồng bộ Máy tính ↔ Điện thoại!');
+    }
+    return;
+  }
+
+  state.isSyncing = true;
+  updateSyncIndicator('syncing', 'Đang kiểm tra dữ liệu mới...');
+  try {
+    const rootId = extractDriveFolderId(state.config.driveFolderUrl);
+    const sep = state.config.gasUrl.includes('?') ? '&' : '?';
+    const url = `${state.config.gasUrl}${sep}rootFolderId=${encodeURIComponent(rootId)}&t=${Date.now()}`;
+    const resp = await fetch(url);
+    const remote = await resp.json();
+
+    if (remote && typeof remote.updatedAt === 'number') {
+      if (remote.updatedAt > state.lastUpdatedAt && Array.isArray(remote.records)) {
+        state.records = sanitizeRecordsList(remote.records);
+        if (Array.isArray(remote.users) && remote.users.length > 0) state.users = remote.users;
+        if (Array.isArray(remote.logs)) state.logs = remote.logs;
+        state.lastUpdatedAt = remote.updatedAt;
+        localStorage.setItem('geotask_pro_last_updated', String(state.lastUpdatedAt));
+        saveAllState(true);
+        populateSelectOptions();
+        renderRecords();
+        if (state.activeDetailId) {
+          const stillExists = state.records.find(r => r.id === state.activeDetailId);
+          if (stillExists) openDetailModal(state.activeDetailId);
+        }
+        if (notifyUser) showToast('Đã cập nhật dữ liệu mới nhất từ thiết bị khác!');
+      } else if (remote.updatedAt === 0 && state.records.length > 0) {
+        await pushToCloud();
+        if (notifyUser) showToast('Đã đẩy dữ liệu hiện tại lên Google Drive!');
+      } else if (notifyUser) {
+        showToast('Dữ liệu trên máy tính & điện thoại đã khớp mới nhất!');
+      }
+      const timeStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      updateSyncIndicator('synced', `Đã đồng bộ (${timeStr})`);
+    }
+  } catch (err) {
+    console.warn('Cloud pull error:', err);
+    updateSyncIndicator('error', 'Lỗi đồng bộ Cloud');
+    if (notifyUser) showToast('Không thể kết nối URL Apps Script. Kiểm tra lại đường dẫn!');
+  } finally {
+    state.isSyncing = false;
+  }
+}
+
+function manualSyncNow(notify = true) {
+  pullFromCloud(notify);
+}
+
+function startRealtimeAutoSync() {
+  clearInterval(window._autoSyncInterval);
+  if (!state.config.gasUrl) {
+    updateSyncIndicator('off', 'Chưa bật đồng bộ Cloud');
+    return;
+  }
+  pullFromCloud(false);
+  window._autoSyncInterval = setInterval(() => {
+    if (!document.hidden && state.config.gasUrl) {
+      pullFromCloud(false);
+    }
+  }, 12000);
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && state.config.gasUrl) {
+    pullFromCloud(false);
+  }
+});
+
+// Hỗ trợ phím ESC để đóng nhanh bất kỳ cửa sổ nào đang mở
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (!document.getElementById('detail-modal').classList.contains('hidden')) closeDetailModal();
+    if (!document.getElementById('record-modal').classList.contains('hidden')) closeRecordModal();
+    if (!document.getElementById('user-modal').classList.contains('hidden')) {
+      document.getElementById('user-modal').classList.add('hidden');
+    }
+  }
+});
 
 function showToast(msg) {
   const el = document.getElementById('toast');
@@ -104,7 +297,6 @@ function pushSystemLog(text) {
     text
   });
   if (state.logs.length > 250) state.logs.length = 250;
-  saveAllState();
 }
 
 function isAdminUser() {
@@ -164,11 +356,13 @@ function completeLogin(user) {
   renderCompletedRecords();
   renderUsersList();
   renderSystemLogs();
+  startRealtimeAutoSync();
   if (window.lucide) lucide.createIcons();
 }
 
 function logout() {
   state.currentUser = null;
+  clearInterval(window._autoSyncInterval);
   localStorage.removeItem(STORAGE_KEYS.SESSION);
   document.getElementById('app-shell').classList.add('hidden');
   document.getElementById('login-screen').classList.remove('hidden');
@@ -208,7 +402,6 @@ function getDeadlineMeta(rec) {
   const diff = Math.round((due - today) / (1000 * 60 * 60 * 24));
   const pinned = hasPinnedNotes(rec);
 
-  // Đỏ: Quá hạn
   if (diff < 0) {
     return {
       status: 'overdue',
@@ -219,7 +412,6 @@ function getDeadlineMeta(rec) {
       cardClass: 'record-card-red'
     };
   }
-  // Vàng: Dưới hoặc bằng 3 ngày (gồm hôm nay)
   if (diff === 0) {
     return {
       status: 'due_soon',
@@ -240,7 +432,6 @@ function getDeadlineMeta(rec) {
       cardClass: 'record-card-yellow'
     };
   }
-  // Xanh lá: Còn hạn trên 3 ngày (Nếu được ghim thì ưu tiên nền vàng nổi bật)
   return {
     status: 'green',
     diff,
@@ -278,17 +469,17 @@ function setQuickFilter(filterKey) {
 function switchViewMode(mode) {
   state.viewMode = mode;
   document.getElementById('btn-view-table').className = mode === 'table'
-    ? 'px-2.5 py-2 bg-slate-800 text-white cursor-pointer'
-    : 'px-2.5 py-2 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer';
+    ? 'px-3 py-2 bg-slate-800 text-white cursor-pointer'
+    : 'px-3 py-2 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer';
   document.getElementById('btn-view-timeline').className = mode === 'timeline'
-    ? 'px-2.5 py-2 bg-slate-800 text-white cursor-pointer'
-    : 'px-2.5 py-2 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer';
+    ? 'px-3 py-2 bg-slate-800 text-white cursor-pointer'
+    : 'px-3 py-2 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer';
   document.getElementById('view-table-container').classList.toggle('hidden', mode !== 'table');
   document.getElementById('view-timeline-container').classList.toggle('hidden', mode !== 'timeline');
   renderRecords();
 }
 
-// RENDER TAB 1: CHỈ HỒ SƠ ĐANG XỬ LÝ (CHƯA HOÀN THÀNH)
+// RENDER TAB 1: CHỈ HỒ SƠ ĐANG XỬ LÝ
 function renderRecords() {
   const allVisible = getVisibleRecords();
   const activeRecords = allVisible.filter(r => !isRecordCompleted(r));
@@ -377,11 +568,11 @@ function renderRecords() {
             <div class="flex flex-wrap items-center gap-1.5">
               ${isPinnedRecord ? `<span class="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-white shadow-2xs">📌 NỔI BẬT</span>` : ''}
               <span class="font-mono font-bold text-teal-900">${r.code}</span>
-              <a href="${driveUrl}" target="_blank" onclick="event.stopPropagation()" title="Mở thư mục Google Drive" class="text-slate-500 hover:text-teal-700"><i data-lucide="folder-open" class="w-3.5 h-3.5"></i></a>
+              <a href="${driveUrl}" target="_blank" onclick="event.stopPropagation()" title="Mở thư mục Google Drive" class="text-[11px] px-1.5 py-0.2 rounded bg-white/80 hover:bg-teal-100 text-teal-800 border border-teal-300 font-semibold">📁 Drive</a>
               ${docCount > 0 ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-white/80 text-teal-800 border border-teal-300 font-semibold">${docCount} file</span>` : ''}
             </div>
             <div class="font-semibold text-slate-800 mt-0.5">${r.type}</div>
-            ${displayNote ? `<div class="mt-1 inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded ${displayNote.pinned ? 'bg-amber-200 text-amber-950 border border-amber-400 font-semibold' : 'bg-white/80 text-slate-700 border border-slate-300'} max-w-[240px] truncate" title="${displayNote.text}"><i data-lucide="pin" class="w-2.5 h-2.5 shrink-0"></i> ${displayNote.text}</div>` : ''}
+            ${displayNote ? `<div class="mt-1 inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded ${displayNote.pinned ? 'bg-amber-200 text-amber-950 border border-amber-400 font-semibold' : 'bg-white/80 text-slate-700 border border-slate-300'} max-w-[240px] truncate" title="${displayNote.text}">📌 ${displayNote.text}</div>` : ''}
           </td>
           <td class="py-3 px-3.5 align-top">
             <div class="font-bold text-slate-900">${r.owner}</div>
@@ -407,11 +598,11 @@ function renderRecords() {
             <div class="text-[11px] text-rose-700">Chi: ${formatMoney(totalExp)}</div>
             <div class="text-[11px] font-bold ${netProfit >= 0 ? 'text-emerald-800' : 'text-rose-800'}">Lãi: ${formatMoney(netProfit)}</div>
           </td>
-          <td class="py-3 px-3.5 align-top text-right" onclick="event.stopPropagation()">
-            <div class="inline-flex items-center gap-1">
-              <button onclick="quickExtendRecord('${r.id}', 3)" title="Gia hạn thêm 3 ngày" class="px-2 py-1.5 bg-white/90 hover:bg-amber-100 text-amber-900 border border-amber-300 font-semibold rounded-lg cursor-pointer">+3d</button>
-              <button onclick="copyZaloSingle('${r.id}')" title="Sao chép nhắc hạn Zalo" class="p-1.5 bg-white/90 hover:bg-sky-100 text-sky-700 border border-sky-200 rounded-lg cursor-pointer"><i data-lucide="send" class="w-3.5 h-3.5"></i></button>
-              ${canDelete ? `<button onclick="deleteRecordById('${r.id}')" title="Xóa hồ sơ (Quyền Quản lý)" class="p-1.5 bg-white/90 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 rounded-lg transition cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+          <td class="py-3 px-3.5 align-top text-right whitespace-nowrap" onclick="event.stopPropagation()">
+            <div class="inline-flex items-center gap-1.5">
+              <button onclick="quickExtendRecord('${r.id}', 3)" title="Gia hạn thêm 3 ngày" class="px-2.5 py-1.5 bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold rounded-lg shadow-2xs cursor-pointer">+3d</button>
+              <button onclick="copyZaloSingle('${r.id}')" title="Sao chép nhắc hạn Zalo" class="px-2.5 py-1.5 bg-white hover:bg-sky-100 text-sky-800 border border-sky-300 font-semibold rounded-lg shadow-2xs cursor-pointer">Zalo</button>
+              ${canDelete ? `<button onclick="deleteRecordById('${r.id}')" title="Xóa hồ sơ" class="px-2.5 py-1.5 bg-white hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-300 font-semibold rounded-lg shadow-2xs transition cursor-pointer">Xóa</button>` : ''}
             </div>
           </td>
         </tr>
@@ -492,16 +683,15 @@ function renderCompletedRecords() {
           <div class="text-[11px] text-rose-600">Chi: ${formatMoney(totalExp)}</div>
           <div class="text-[11px] font-bold ${netProfit >= 0 ? 'text-emerald-700' : 'text-rose-700'}">Lãi: ${formatMoney(netProfit)}</div>
         </td>
-        <td class="py-3 px-3.5 align-top text-right" onclick="event.stopPropagation()">
-          <div class="inline-flex items-center gap-1">
+        <td class="py-3 px-3.5 align-top text-right whitespace-nowrap" onclick="event.stopPropagation()">
+          <div class="inline-flex items-center gap-1.5">
             <button onclick="reopenCompletedRecord('${r.id}')" title="Chuyển lại về Đang xử lý" class="px-2.5 py-1.5 bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 font-semibold rounded-lg cursor-pointer">Mở lại</button>
-            ${canDelete ? `<button onclick="deleteRecordById('${r.id}')" title="Xóa hồ sơ" class="p-1.5 bg-white hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 rounded-lg transition cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+            ${canDelete ? `<button onclick="deleteRecordById('${r.id}')" title="Xóa hồ sơ" class="px-2.5 py-1.5 bg-white hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-300 font-semibold rounded-lg transition cursor-pointer">Xóa</button>` : ''}
           </div>
         </td>
       </tr>
     `;
   }).join('');
-  if (window.lucide) lucide.createIcons();
 }
 
 function reopenCompletedRecord(id) {
@@ -624,7 +814,6 @@ function openCreateModal() {
   document.getElementById('rec-days').value = 15;
   calculateDueDate();
   document.getElementById('record-modal').classList.remove('hidden');
-  if (window.lucide) lucide.createIcons();
 }
 
 function closeRecordModal() {
@@ -727,7 +916,7 @@ document.getElementById('record-form').addEventListener('submit', async function
   populateSelectOptions();
   renderRecords();
   closeRecordModal();
-  showToast(editId ? 'Đã lưu cập nhật hồ sơ!' : `Đã tạo hồ sơ ${code} & thư mục Google Drive!`);
+  showToast(editId ? 'Đã lưu cập nhật hồ sơ!' : `Đã tạo hồ sơ ${code} & đồng bộ!`);
 
   if (state.config.gasUrl && targetRecord) {
     try {
@@ -745,7 +934,6 @@ document.getElementById('record-form').addEventListener('submit', async function
         targetRecord.drive.url = resData.folderUrl;
         saveAllState();
         renderRecords();
-        showToast('Đã tạo thư mục thật trên Google Drive!');
       }
     } catch (err) {
       console.warn('Drive sync fallback:', err);
@@ -831,7 +1019,6 @@ function openDetailModal(id) {
   renderDetailHistory(rec);
 
   document.getElementById('detail-modal').classList.remove('hidden');
-  if (window.lucide) lucide.createIcons();
 }
 
 function closeDetailModal() {
@@ -1129,7 +1316,6 @@ function updateDetailStage(newStage) {
   saveAllState();
   renderRecords();
 
-  // Nếu chọn Hoàn thành & Trả kết quả -> đóng chi tiết và thông báo đã chuyển sang tab Đã hoàn thành
   if (newStage === WORKFLOW_STAGES[4]) {
     closeDetailModal();
     showToast(`Hồ sơ ${rec.code} đã hoàn thành và tự động chuyển sang tab "Đã hoàn thành"!`);
@@ -1224,7 +1410,7 @@ async function uploadFilesToDrive() {
             subfolder,
             fileName: `${docTitle}_${file.name}`,
             mimeType: file.type || 'application/octet-stream',
-            base64Data: b64.split(',')[1]
+            base64Data: base64.split(',')[1]
           })
         });
         const data = await resp.json();
@@ -1251,7 +1437,7 @@ function fileToBase64(file) {
   });
 }
 
-// EXCEL EXPORT (.XLSX — GIỮ NGUYÊN SỐ 0 ĐẦU SĐT & CCCD)
+// EXCEL EXPORT (.XLSX)
 function exportToExcel() {
   if (typeof XLSX === 'undefined') {
     showToast('Thư viện xuất Excel đang tải, vui lòng thử lại sau 2 giây.');
@@ -1292,7 +1478,6 @@ function exportToExcel() {
   });
 
   const ws = XLSX.utils.json_to_sheet(rows);
-  // Ép cột SĐT (E) và CCCD (F) thành định dạng Text '@' để Excel không cắt mất số 0 đầu
   const range = XLSX.utils.decode_range(ws['!ref']);
   for (let R = range.s.r + 1; R <= range.e.r; ++R) {
     ['E', 'F'].forEach(col => {
@@ -1309,6 +1494,7 @@ function exportToExcel() {
   const today = new Date().toISOString().slice(0, 10);
   XLSX.writeFile(wb, `Bao_Cao_Ho_So_Dat_Dai_${today}.xlsx`);
   pushSystemLog('Xuất báo cáo danh sách hồ sơ & chi phí ra tệp Excel (.xlsx).');
+  saveAllState();
   showToast('Đã xuất tệp Excel (.xlsx) thành công!');
 }
 
@@ -1494,7 +1680,7 @@ function loadTemplateContent() {
 function downloadWordDoc() {
   const content = document.getElementById('a4-editor-area').innerHTML;
   const html = `
-    <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+    <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='[http://www.w3.org/TR/REC-html40](http://www.w3.org/TR/REC-html40)'>
     <head><meta charset='utf-8'><title>Ho So Dat Dai</title>
     <style>body { font-family: "Times New Roman", serif; font-size: 13pt; line-height: 1.5; }</style>
     </head><body>${content}</body></html>
@@ -1509,7 +1695,7 @@ function downloadWordDoc() {
   showToast('Đã tải tệp Word (.doc) chuẩn khổ A4!');
 }
 
-// GOOGLE DRIVE & ZALO CONFIG
+// GOOGLE DRIVE & CLOUD SYNC CONFIG
 function extractDriveFolderId(url) {
   if (!url) return DEFAULT_DRIVE_FOLDER_ID;
   const m = url.match(/folders\/([a-zA-Z0-9_-]+)/);
@@ -1531,28 +1717,26 @@ function saveCloudConfig() {
   state.config.driveFolderUrl = document.getElementById('cfg-drive-folder-url').value.trim() || DEFAULT_DRIVE_FOLDER_URL;
   state.config.gasUrl = document.getElementById('cfg-gas-url').value.trim();
   state.config.zaloWebhook = document.getElementById('cfg-zalo-webhook').value.trim();
-  saveAllState();
+  saveAllState(true);
   loadCloudConfigToInputs();
-  showToast('Đã lưu cấu hình Google Drive & Zalo!');
+  startRealtimeAutoSync();
+  showToast('Đã lưu cấu hình & bật đồng bộ đa thiết bị!');
+}
+
+function copyShareConfigLink() {
+  const baseUrl = window.location.origin + window.location.pathname;
+  const params = new URLSearchParams();
+  if (state.config.gasUrl) params.set('gas', state.config.gasUrl);
+  if (state.config.driveFolderUrl) params.set('drive', state.config.driveFolderUrl);
+  if (state.config.zaloWebhook) params.set('zalo', state.config.zaloWebhook);
+  const fullShareUrl = params.toString() ? `${baseUrl}?${params.toString()}` : baseUrl;
+  navigator.clipboard.writeText(fullShareUrl);
+  showToast('Đã copy link đăng nhập đồng bộ! Gửi link này mở trên Điện thoại là tự động kết nối.');
 }
 
 function copyGasCode() {
   navigator.clipboard.writeText(GAS_DRIVE_ONLY_CODE);
   showToast('Đã sao chép mã Code.gs!');
-}
-
-function downloadVercelJson() {
-  const content = JSON.stringify({
-    cleanUrls: true,
-    rewrites: [{ source: '/(.*)', destination: '/index.html' }]
-  }, null, 2);
-  const blob = new Blob([content], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'vercel.json';
-  a.click();
-  URL.revokeObjectURL(url);
 }
 
 // SYSTEM AUDIT & USERS
@@ -1586,10 +1770,9 @@ function renderUsersList() {
         <div class="text-xs text-slate-500 mt-0.5">Tài khoản: <code class="font-mono font-bold text-teal-700">${u.username}</code> • MK: <code>${u.password}</code></div>
         <span class="inline-block mt-1.5 text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">${ROLE_LABELS[u.role] || u.role}</span>
       </div>
-      ${u.username !== 'trung' ? `<button onclick="deleteUser('${u.username}')" class="p-2 text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer" title="Xóa tài khoản"><i data-lucide="trash-2" class="w-4 h-4"></i></button>` : ''}
+      ${u.username !== 'trung' ? `<button onclick="deleteUser('${u.username}')" class="px-2.5 py-1.5 text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-lg text-xs font-semibold cursor-pointer">Xóa</button>` : ''}
     </div>
   `).join('');
-  if (window.lucide) lucide.createIcons();
 }
 
 function openAddUserModal() {
@@ -1645,7 +1828,6 @@ function switchMainTab(tabName) {
   if (tabName === 'editor') loadTemplateContent();
   if (tabName === 'audit') renderSystemLogs();
   if (tabName === 'users') renderUsersList();
-  if (window.lucide) lucide.createIcons();
 }
 
 function formatDateVN(isoStr) {

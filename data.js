@@ -1,163 +1,283 @@
-const DEFAULT_DRIVE_FOLDER_URL = 'https://drive.google.com/drive/folders/13o40Ox6mcWQuzK3YCjXRhgwL6eCb2Y-S';
-const DEFAULT_DRIVE_FOLDER_ID = '13o40Ox6mcWQuzK3YCjXRhgwL6eCb2Y-S';
-
 const STORAGE_KEYS = {
-  USERS: 'geotask_users_v22',
-  RECORDS: 'geotask_records_v22',
-  LOGS: 'geotask_logs_v22',
-  CONFIG: 'geotask_config_v22',
-  SESSION: 'geotask_session_v22'
+  USERS: 'geotask_pro_v2_users',
+  RECORDS: 'geotask_pro_v2_records',
+  LOGS: 'geotask_pro_v2_logs',
+  CONFIG: 'geotask_pro_v2_config',
+  SESSION: 'geotask_pro_v2_session'
 };
 
-const ROLE_LABELS = {
-  admin: 'Quản lý hệ thống (Toàn quyền)',
-  ngoai_nghiep: 'Cán bộ Ngoại nghiệp',
-  noi_nghiep: 'Cán bộ Nội nghiệp',
-  ctv: 'Cộng tác viên'
-};
+// Link thư mục Google Drive gốc của bạn
+const DEFAULT_DRIVE_FOLDER_ID = '13o40Ox6mcWQuzK3YCjXRhgwL6eCb2Y-S';
+const DEFAULT_DRIVE_FOLDER_URL = '[https://drive.google.com/drive/folders/13o40Ox6mcWQuzK3YCjXRhgwL6eCb2Y-S](https://drive.google.com/drive/folders/13o40Ox6mcWQuzK3YCjXRhgwL6eCb2Y-S)';
 
 const WORKFLOW_STAGES = [
   '1. Tiếp nhận & Kiểm tra pháp lý',
-  '2. Đo đạc ngoại nghiệp / Cắm mốc',
-  '3. Biên tập bản đồ & Lập hồ sơ',
-  '4. Ký giáp ranh & Nộp 1 cửa / VPĐKĐĐ',
+  '2. Đo đạc ngoại nghiệp (RTK / Toàn đạc)',
+  '3. Biên tập bản đồ & Hoàn thiện hồ sơ',
+  '4. Nộp Chi nhánh VPĐKĐĐ / Một cửa',
   '5. Hoàn thành & Trả kết quả'
 ];
 
+const ROLE_LABELS = {
+  admin: 'Quản lý hệ thống (Toàn quyền)',
+  noi_nghiep: 'Cán bộ Nội nghiệp',
+  ngoai_nghiep: 'Cán bộ Ngoại nghiệp',
+  ctv: 'Cộng tác viên (CTV)'
+};
+
 const NOTE_TAGS = {
   'Nội nghiệp': 'bg-indigo-100 text-indigo-800',
-  'Ngoại nghiệp': 'bg-teal-100 text-teal-800',
+  'Ngoại nghiệp': 'bg-emerald-100 text-emerald-800',
   'Bổ sung giấy tờ': 'bg-amber-100 text-amber-800',
-  'Tài chính': 'bg-emerald-100 text-emerald-800',
+  'Tài chính': 'bg-purple-100 text-purple-800',
   'Khẩn cấp': 'bg-rose-100 text-rose-800'
 };
 
 const DEFAULT_USERS = [
   { username: 'trung', password: '123456', fullName: 'Lê Quang Trung', role: 'admin' },
-  { username: 'ducnam', password: '123456', fullName: 'Đức Nam (Đo đạc)', role: 'ngoai_nghiep' },
-  { username: 'cuong', password: '123456', fullName: 'Mạnh Cường (Đo đạc)', role: 'ngoai_nghiep' },
-  { username: 'thao', password: '123456', fullName: 'Thu Thảo (Nội nghiệp)', role: 'noi_nghiep' },
-  { username: 'hanh', password: '123456', fullName: 'Mỹ Hạnh (Hồ sơ)', role: 'noi_nghiep' },
-  { username: 'huong', password: '123456', fullName: 'Lan Hương (Kế toán/HS)', role: 'noi_nghiep' },
-  { username: 'ctv01', password: '123456', fullName: 'CTV Minh Quân', role: 'ctv' }
+  { username: 'ducnam', password: '123456', fullName: 'Đức Nam', role: 'ngoai_nghiep' },
+  { username: 'cuong', password: '123456', fullName: 'Mạnh Cường', role: 'ngoai_nghiep' },
+  { username: 'thao', password: '123456', fullName: 'Phương Thảo', role: 'noi_nghiep' },
+  { username: 'hanh', password: '123456', fullName: 'Mỹ Hạnh', role: 'noi_nghiep' },
+  { username: 'huong', password: '123456', fullName: 'Thu Hương', role: 'noi_nghiep' },
+  { username: 'ctv_minh', password: '123456', fullName: 'CTV Hoàng Minh', role: 'ctv' }
 ];
 
-function offsetDateStr(daysOffset) {
+function removeVietnameseTones(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .replace(/[^a-zA-Z0-9\s_-]/g, '')
+    .trim()
+    .replace(/\s+/g, '_');
+}
+
+function offsetDateStr(days) {
   const d = new Date();
-  d.setDate(d.getDate() + daysOffset);
-  return d.toISOString().split('T')[0];
+  d.setDate(d.getDate() + days);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function formatDateVN(isoStr) {
+  if (!isoStr) return '---';
+  const clean = String(isoStr).trim().slice(0, 10);
+  const parts = clean.split('-');
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : clean;
+}
+
+function formatMoney(num) {
+  return Number(num || 0).toLocaleString('vi-VN') + 'đ';
 }
 
 function buildDefaultDriveMeta(code, owner, address) {
-  const clean = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '');
-  const parentName = `${code}_${clean(owner)}_${clean(address)}`;
+  const cleanOwner = removeVietnameseTones(owner);
+  const cleanAddr = removeVietnameseTones(address.split(',')[0] || address);
   return {
-    parentName,
+    parentName: `${code}_${cleanOwner}_${cleanAddr}`,
+    url: DEFAULT_DRIVE_FOLDER_URL,
     subfolders: [
       '01_CCCD_Giay_to_tuy_than',
       '02_GCN_Bia_do_Ho_so_cu',
       '03_Ban_ve_Do_dac_DXF_DWG',
       '04_Don_tu_Bien_ban_Giap_ranh'
     ],
-    url: DEFAULT_DRIVE_FOLDER_URL,
     files: []
   };
 }
 
 function getSeedRecords() {
-  const samples = [
+  return [
     {
-      id: 'rec-1', code: 'HS-20261201-1042', type: 'Đo đạc tách thửa',
-      owner: 'Nguyễn Văn Hùng', phone: '0983412567', cccd: '026078004512',
-      address: 'Xã Tam Sơn, Phú Thọ', sheetNo: '14', parcelNo: '128', area: '320.5',
-      receiveDate: offsetDateStr(-17), days: 15, dueDate: offsetDateStr(-2),
-      assignee: 'ducnam', ctv: 'CTV Minh Quân', stage: WORKFLOW_STAGES[3],
-      totalFee: 8500000, paidFee: 5000000,
-      notes: [{ id: 'n1', tag: 'Khẩn cấp', text: 'Thiếu chữ ký hộ giáp ranh phía Đông (ông Bình đi vắng, hẹn chiều nay ký).', author: 'Đức Nam (Đo đạc)', time: '09:15 hôm nay', pinned: true }],
-      history: [{ time: offsetDateStr(-17) + ' 08:30', user: 'Lê Quang Trung', action: 'Tiếp nhận hồ sơ & lưu thư mục trên Google Drive.' }]
+      id: 'rec-seed-01',
+      code: 'HS-20261210-1042',
+      type: 'Đo đạc tách thửa',
+      owner: 'Nguyễn Văn Hùng',
+      phone: '0987654321',
+      cccd: '026085001234',
+      address: 'Xã Tam Sơn, Phú Thọ',
+      sheetNo: '14',
+      parcelNo: '128',
+      area: '320.5',
+      receiveDate: offsetDateStr(-17),
+      days: 15,
+      dueDate: offsetDateStr(-2),
+      assignee: 'ducnam',
+      ctv: 'CTV Hoàng Minh',
+      stage: '3. Biên tập bản đồ & Hoàn thiện hồ sơ',
+      totalFee: 8500000,
+      paidFee: 5000000,
+      expenses: [
+        { id: 'exp-1', name: 'Chi phí đo đạc ngoại nghiệp', amount: 1200000, author: 'Lê Quang Trung', time: '09:00 11/12/2026' },
+        { id: 'exp-2', name: 'Tiền công chứng / Chứng thực', amount: 450000, author: 'Lê Quang Trung', time: '14:20 13/12/2026' }
+      ],
+      drive: buildDefaultDriveMeta('HS-20261210-1042', 'Nguyễn Văn Hùng', 'Xã Tam Sơn'),
+      notes: [
+        { id: 'n1', tag: 'Khẩn cấp', text: 'Hộ giáp ranh phía Bắc đi làm ăn xa, hẹn chiều nay ký giáp ranh để nộp 1 cửa.', author: 'Đức Nam', time: '08:30 16/12/2026', pinned: true },
+        { id: 'n2', tag: 'Nội nghiệp', text: 'Đã xuất trích đo MicroStation V8i, chờ chữ ký giáp ranh là in.', author: 'Phương Thảo', time: '14:15 15/12/2026', pinned: false }
+      ],
+      history: [
+        { time: '08:30 16/12/2026', user: 'Đức Nam', action: 'Thêm ghi chú khẩn cấp về ký giáp ranh.' },
+        { time: '09:00 10/12/2026', user: 'Lê Quang Trung', action: 'Tiếp nhận hồ sơ & tự động tạo mã HS-20261210-1042.' }
+      ]
     },
     {
-      id: 'rec-2', code: 'HS-20261204-2189', type: 'Cấp đổi / Cấp lại GCN',
-      owner: 'Trần Thị Mai Lan', phone: '0912789456', cccd: '026185009123',
-      address: 'Xã Đồng Thịnh, Sông Lô, Phú Thọ', sheetNo: '08', parcelNo: '64', area: '185.0',
-      receiveDate: offsetDateStr(-15), days: 15, dueDate: offsetDateStr(0),
-      assignee: 'thao', ctv: '', stage: WORKFLOW_STAGES[3],
-      totalFee: 4500000, paidFee: 4500000,
-      notes: [{ id: 'n2', tag: 'Nội nghiệp', text: 'Đã xuất trích lục bản đồ địa chính trên gCadas, chuẩn bị nộp bộ phận 1 cửa.', author: 'Thu Thảo (Nội nghiệp)', time: 'Hôm qua 16:40', pinned: true }],
-      history: [{ time: offsetDateStr(-15) + ' 10:00', user: 'Lê Quang Trung', action: 'Tiếp nhận hồ sơ & lưu thư mục trên Google Drive.' }]
+      id: 'rec-seed-02',
+      code: 'HS-20261214-2088',
+      type: 'Cấp đổi / Cấp lại GCN',
+      owner: 'Trần Thị Mai Lan',
+      phone: '0912345889',
+      cccd: '026190005678',
+      address: 'Phường Hà Đông, Hà Nội',
+      sheetNo: '29',
+      parcelNo: '45',
+      area: '68.0',
+      receiveDate: offsetDateStr(-10),
+      days: 12,
+      dueDate: offsetDateStr(2),
+      assignee: 'thao',
+      ctv: '',
+      stage: '4. Nộp Chi nhánh VPĐKĐĐ / Một cửa',
+      totalFee: 6000000,
+      paidFee: 6000000,
+      expenses: [
+        { id: 'exp-3', name: 'Phí thẩm định / Nộp 1 cửa', amount: 800000, author: 'Phương Thảo', time: '10:00 15/12/2026' }
+      ],
+      drive: buildDefaultDriveMeta('HS-20261214-2088', 'Trần Thị Mai Lan', 'Phường Hà Đông'),
+      notes: [
+        { id: 'n3', tag: 'Nội nghiệp', text: 'Đã nộp hồ sơ lên bộ phận Một cửa, giấy hẹn trả sau 2 ngày.', author: 'Phương Thảo', time: '10:20 16/12/2026', pinned: false }
+      ],
+      history: [
+        { time: '10:20 16/12/2026', user: 'Phương Thảo', action: 'Cập nhật bước: 4. Nộp Chi nhánh VPĐKĐĐ / Một cửa.' }
+      ]
     },
     {
-      id: 'rec-3', code: 'HS-20261206-3094', type: 'Chuyển nhượng / Tặng cho',
-      owner: 'Phạm Quốc Bảo', phone: '0977654321', cccd: '001090012345',
-      address: 'Phường Hà Đông, Hà Nội', sheetNo: '22', parcelNo: '91', area: '72.4',
-      receiveDate: offsetDateStr(-10), days: 12, dueDate: offsetDateStr(2),
-      assignee: 'hanh', ctv: 'CTV Minh Quân', stage: WORKFLOW_STAGES[2],
-      totalFee: 6000000, paidFee: 3000000,
-      notes: [{ id: 'n3', tag: 'Bổ sung giấy tờ', text: 'Khách hẹn sáng mai mang bản gốc Giấy chứng nhận kết hôn để công chứng.', author: 'Mỹ Hạnh (Hồ sơ)', time: '14:20 hôm nay', pinned: false }],
-      history: [{ time: offsetDateStr(-10) + ' 14:15', user: 'Lê Quang Trung', action: 'Tiếp nhận hồ sơ & lưu thư mục trên Google Drive.' }]
-    },
-    {
-      id: 'rec-4', code: 'HS-20261210-4410', type: 'Đo đạc hiện trạng / Cắm mốc',
-      owner: 'Công ty TNHH Xây dựng Thành Công', phone: '0904112233', cccd: '2500678910',
-      address: 'KCN Bá Thiện, Vĩnh Phúc', sheetNo: '05', parcelNo: '12', area: '2450.0',
-      receiveDate: offsetDateStr(-6), days: 14, dueDate: offsetDateStr(8),
-      assignee: 'cuong', ctv: '', stage: WORKFLOW_STAGES[1],
-      totalFee: 18000000, paidFee: 10000000,
-      notes: [{ id: 'n4', tag: 'Ngoại nghiệp', text: 'Đã bay flycam + đo lưới khống chế RTK 6 điểm mốc ranh giới.', author: 'Mạnh Cường (Đo đạc)', time: 'Hôm qua 11:05', pinned: false }],
-      history: [{ time: offsetDateStr(-6) + ' 09:00', user: 'Lê Quang Trung', action: 'Tiếp nhận hồ sơ & lưu thư mục trên Google Drive.' }]
+      id: 'rec-seed-03',
+      code: 'HS-20261216-3195',
+      type: 'Chuyển nhượng / Tặng cho',
+      owner: 'Phạm Đức Toàn',
+      phone: '0968112233',
+      cccd: '026078009911',
+      address: 'Xã Lập Thạch, Phú Thọ',
+      sheetNo: '08',
+      parcelNo: '312',
+      area: '185.0',
+      receiveDate: offsetDateStr(-2),
+      days: 15,
+      dueDate: offsetDateStr(13),
+      assignee: 'cuong',
+      ctv: '',
+      stage: '2. Đo đạc ngoại nghiệp (RTK / Toàn đạc)',
+      totalFee: 5500000,
+      paidFee: 2000000,
+      expenses: [],
+      drive: buildDefaultDriveMeta('HS-20261216-3195', 'Phạm Đức Toàn', 'Xã Lập Thạch'),
+      notes: [],
+      history: [
+        { time: '09:15 15/12/2026', user: 'Lê Quang Trung', action: 'Tiếp nhận hồ sơ mới.' }
+      ]
     }
   ];
-  return samples.map(r => ({
-    ...r,
-    drive: buildDefaultDriveMeta(r.code, r.owner, r.address)
-  }));
 }
 
-// Google Apps Script gọn nhẹ: Chỉ tạo thư mục Drive & Upload file (Không dùng Sheets)
-const GAS_DRIVE_ONLY_CODE = `// Google Apps Script tạo thư mục & lưu trữ file Google Drive cho GeoTask Pro
-const DEFAULT_FOLDER_ID = '13o40Ox6mcWQuzK3YCjXRhgwL6eCb2Y-S';
+// MÃ NGUỒN GOOGLE APPS SCRIPT ĐỒNG BỘ 2 CHIỀU MÁY TÍNH <-> ĐIỆN THOẠI + TẠO FOLDER DRIVE
+const GAS_DRIVE_ONLY_CODE = `// =========================================================================
+// GEOTASK PRO - GOOGLE APPS SCRIPT ĐỒNG BỘ ĐA THIẾT BỊ & GOOGLE DRIVE
+// 1. Vào [https://script.google.com](https://script.google.com) -> Dự án mới -> Dán toàn bộ mã này
+// 2. Bấm Triển khai (Deploy) -> Tùy chọn triển khai mới -> Ứng dụng web
+// 3. Quyền truy cập: Bất kỳ ai (Anyone) -> Sao chép URL Web App dán vào GeoTask Pro
+// =========================================================================
+
+var ROOT_DRIVE_FOLDER_ID = '13o40Ox6mcWQuzK3YCjXRhgwL6eCb2Y-S';
+var DB_FILE_NAME = 'GeoTaskPro_Database.json';
+
+function getOrCreateDbFile_(folderId) {
+  var rootFolder = DriveApp.getFolderById(folderId || ROOT_DRIVE_FOLDER_ID);
+  var files = rootFolder.getFilesByName(DB_FILE_NAME);
+  if (files.hasNext()) {
+    return files.next();
+  }
+  var initialData = JSON.stringify({ updatedAt: 0, records: [], users: [], logs: [] });
+  return rootFolder.createFile(DB_FILE_NAME, initialData, MimeType.PLAIN_TEXT);
+}
+
+// Lấy toàn bộ dữ liệu mới nhất về Máy tính / Điện thoại
+function doGet(e) {
+  try {
+    var folderId = (e && e.parameter && e.parameter.rootFolderId) ? e.parameter.rootFolderId : ROOT_DRIVE_FOLDER_ID;
+    var dbFile = getOrCreateDbFile_(folderId);
+    var content = dbFile.getBlob().getDataAsString('UTF-8');
+    return ContentService.createTextOutput(content).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ status: 'error', message: err.toString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
 
 function doPost(e) {
-  const data = JSON.parse(e.postData.contents);
-  const rootId = data.rootFolderId || DEFAULT_FOLDER_ID;
-  const rootFolder = DriveApp.getFolderById(rootId);
+  try {
+    var payload = JSON.parse(e.postData.contents);
+    var action = payload.action;
+    var folderId = payload.rootFolderId || ROOT_DRIVE_FOLDER_ID;
 
-  if (data.action === 'createRecordAndFolder' || data.action === 'upsertRecord') {
-    const rec = data.record;
-    const parentName = rec.drive.parentName;
-    const existing = rootFolder.getFoldersByName(parentName);
-    const parentFolder = existing.hasNext() ? existing.next() : rootFolder.createFolder(parentName);
-
-    (rec.drive.subfolders || []).forEach(sub => {
-      if (!parentFolder.getFoldersByName(sub).hasNext()) {
-        parentFolder.createFolder(sub);
-      }
-    });
-
-    if (Array.isArray(data.files)) {
-      data.files.forEach(f => {
-        const subIt = parentFolder.getFoldersByName(f.subfolder);
-        const target = subIt.hasNext() ? subIt.next() : parentFolder;
-        const blob = Utilities.newBlob(Utilities.base64Decode(f.base64Data), f.mimeType, f.fileName);
-        target.createFile(blob);
-      });
+    // 1. ĐỒNG BỘ TOÀN BỘ DỮ LIỆU GIỮA MÁY TÍNH & ĐIỆN THOẠI
+    if (action === 'syncPush') {
+      var dbFile = getOrCreateDbFile_(folderId);
+      var saveObj = {
+        updatedAt: payload.updatedAt || Date.now(),
+        records: payload.records || [],
+        users: payload.users || [],
+        logs: payload.logs || []
+      };
+      dbFile.setContent(JSON.stringify(saveObj));
+      return jsonResponse_({ status: 'ok', updatedAt: saveObj.updatedAt });
     }
 
-    return ContentService.createTextOutput(JSON.stringify({ ok: true, folderUrl: parentFolder.getUrl() }))
-      .setMimeType(ContentService.MimeType.JSON);
-  }
+    // 2. TẠO THƯ MỤC HỒ SƠ & UPLOAD GIẤY TỜ LÊN GOOGLE DRIVE
+    var rootFolder = DriveApp.getFolderById(folderId);
+    if (action === 'createRecordAndFolder' || action === 'upsertRecord') {
+      var rec = payload.record;
+      var folderName = (rec.drive && rec.drive.parentName) ? rec.drive.parentName : (rec.code + '_' + rec.owner);
+      var folder = getOrCreateSubFolder_(rootFolder, folderName);
+      var subs = ['01_CCCD_Giay_to_tuy_than', '02_GCN_Bia_do_Ho_so_cu', '03_Ban_ve_Do_dac_DXF_DWG', '04_Don_tu_Bien_ban_Giap_ranh'];
+      subs.forEach(function(subName) {
+        getOrCreateSubFolder_(folder, subName);
+      });
 
-  if (data.action === 'uploadFile') {
-    const folders = rootFolder.getFoldersByName(data.folderName);
-    const parentFolder = folders.hasNext() ? folders.next() : rootFolder.createFolder(data.folderName);
-    const subs = parentFolder.getFoldersByName(data.subfolder);
-    const targetFolder = subs.hasNext() ? subs.next() : parentFolder.createFolder(data.subfolder);
-    const blob = Utilities.newBlob(Utilities.base64Decode(data.base64Data), data.mimeType, data.fileName);
-    const created = targetFolder.createFile(blob);
-    return ContentService.createTextOutput(JSON.stringify({ ok: true, fileUrl: created.getUrl() }))
-      .setMimeType(ContentService.MimeType.JSON);
-  }
+      if (payload.files && payload.files.length > 0) {
+        payload.files.forEach(function(f) {
+          var targetSub = getOrCreateSubFolder_(folder, f.subfolder || '01_CCCD_Giay_to_tuy_than');
+          var blob = Utilities.newBlob(Utilities.base64Decode(f.base64Data), f.mimeType, f.fileName);
+          targetSub.createFile(blob);
+        });
+      }
+      return jsonResponse_({ status: 'ok', folderUrl: folder.getUrl(), folderId: folder.getId() });
+    }
 
-  return ContentService.createTextOutput(JSON.stringify({ ok: false }))
-    .setMimeType(ContentService.MimeType.JSON);
+    if (action === 'uploadFile') {
+      var parentFolder = getOrCreateSubFolder_(rootFolder, payload.folderName);
+      var subFolder = getOrCreateSubFolder_(parentFolder, payload.subfolder || '01_CCCD_Giay_to_tuy_than');
+      var fileBlob = Utilities.newBlob(Utilities.base64Decode(payload.base64Data), payload.mimeType, payload.fileName);
+      var createdFile = subFolder.createFile(fileBlob);
+      return jsonResponse_({ status: 'ok', fileUrl: createdFile.getUrl(), folderUrl: parentFolder.getUrl() });
+    }
+
+    return jsonResponse_({ status: 'error', message: 'Unknown action' });
+  } catch (err) {
+    return jsonResponse_({ status: 'error', message: err.toString() });
+  }
+}
+
+function getOrCreateSubFolder_(parent, name) {
+  var it = parent.getFoldersByName(name);
+  if (it.hasNext()) return it.next();
+  return parent.createFolder(name);
+}
+
+function jsonResponse_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }`;
