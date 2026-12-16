@@ -13,7 +13,19 @@ let state = {
   activeDetailId: null
 };
 
-// Chuẩn hóa mọi định dạng ngày về YYYY-MM-DD (Fix lỗi Tue Dec 22 / NaN ngày)
+// Chuẩn hóa số điện thoại: luôn giữ số 0 ở đầu (VD: 988123456 -> 0988123456)
+function normalizePhone(rawPhone) {
+  if (rawPhone === null || rawPhone === undefined) return '';
+  let str = String(rawPhone).trim();
+  if (!str) return '';
+  // Nếu chỉ toàn chữ số, dài 9-10 ký tự và thiếu số 0 ở đầu -> tự thêm '0'
+  if (/^[1-9]\d{8,9}$/.test(str)) {
+    str = '0' + str;
+  }
+  return str;
+}
+
+// Chuẩn hóa mọi định dạng ngày về YYYY-MM-DD
 function normalizeIsoDate(rawVal) {
   if (!rawVal) return offsetDateStr(7);
   const str = String(rawVal).trim();
@@ -38,6 +50,7 @@ function loadAllState() {
     const rawList = (Array.isArray(savedRecords) && savedRecords.length > 0) ? savedRecords : getSeedRecords();
     state.records = rawList.map(r => ({
       ...r,
+      phone: normalizePhone(r.phone),
       receiveDate: normalizeIsoDate(r.receiveDate),
       dueDate: normalizeIsoDate(r.dueDate),
       expenses: Array.isArray(r.expenses) ? r.expenses : []
@@ -46,7 +59,7 @@ function loadAllState() {
 
     const savedLogs = JSON.parse(localStorage.getItem(STORAGE_KEYS.LOGS));
     state.logs = Array.isArray(savedLogs) ? savedLogs : [
-      { time: new Date().toLocaleString('vi-VN'), user: 'Hệ thống', text: 'Khởi tạo dữ liệu GeoTask Pro v2.4.' }
+      { time: new Date().toLocaleString('vi-VN'), user: 'Hệ thống', text: 'Khởi tạo dữ liệu GeoTask Pro v2.5.' }
     ];
 
     const savedConfig = JSON.parse(localStorage.getItem(STORAGE_KEYS.CONFIG));
@@ -98,6 +111,10 @@ function isAdminUser() {
   return state.currentUser && state.currentUser.role === 'admin';
 }
 
+function isRecordCompleted(rec) {
+  return rec.stage === WORKFLOW_STAGES[4];
+}
+
 function hasPinnedNotes(rec) {
   return Array.isArray(rec.notes) && rec.notes.some(n => n.pinned);
 }
@@ -144,6 +161,7 @@ function completeLogin(user) {
   populateSelectOptions();
   loadCloudConfigToInputs();
   renderRecords();
+  renderCompletedRecords();
   renderUsersList();
   renderSystemLogs();
   if (window.lucide) lucide.createIcons();
@@ -171,26 +189,66 @@ document.getElementById('login-form').addEventListener('submit', function(e) {
   completeLogin(found);
 });
 
-// DEADLINE CALCULATION
+// DEADLINE CALCULATION & 3-COLOR CLASSIFICATION (GREEN / YELLOW / RED)
 function getDeadlineMeta(rec) {
-  if (rec.stage === WORKFLOW_STAGES[4]) {
-    return { status: 'completed', diff: 999, label: 'Đã trả kết quả', badgeClass: 'bg-emerald-100 text-emerald-800 border border-emerald-200' };
+  if (isRecordCompleted(rec)) {
+    return {
+      status: 'completed',
+      diff: 999,
+      label: 'Đã trả kết quả',
+      badgeClass: 'bg-emerald-100 text-emerald-800 border border-emerald-200',
+      rowClass: 'bg-emerald-50/40 border-l-4 border-emerald-500',
+      cardClass: 'record-card-green'
+    };
   }
   const isoDue = normalizeIsoDate(rec.dueDate);
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const due = new Date(isoDue + 'T00:00:00');
   const diff = Math.round((due - today) / (1000 * 60 * 60 * 24));
+  const pinned = hasPinnedNotes(rec);
+
+  // Đỏ: Quá hạn
   if (diff < 0) {
-    return { status: 'overdue', diff, label: `Quá hạn ${Math.abs(diff)} ngày`, badgeClass: 'bg-rose-100 text-rose-800 border border-rose-300 font-bold' };
+    return {
+      status: 'overdue',
+      diff,
+      label: `Quá hạn ${Math.abs(diff)} ngày`,
+      badgeClass: 'bg-rose-600 text-white font-bold',
+      rowClass: 'record-row-red',
+      cardClass: 'record-card-red'
+    };
   }
+  // Vàng: Dưới hoặc bằng 3 ngày (gồm hôm nay)
   if (diff === 0) {
-    return { status: 'due_soon', diff: 0, label: 'Hạn hôm nay!', badgeClass: 'bg-amber-100 text-amber-900 border border-amber-300 font-bold' };
+    return {
+      status: 'due_soon',
+      diff: 0,
+      label: 'Hạn hôm nay!',
+      badgeClass: 'bg-amber-500 text-white font-bold',
+      rowClass: 'record-row-yellow',
+      cardClass: 'record-card-yellow'
+    };
   }
   if (diff <= 3) {
-    return { status: 'due_soon', diff, label: `Còn ${diff} ngày`, badgeClass: 'bg-amber-50 text-amber-800 border border-amber-200 font-semibold' };
+    return {
+      status: 'due_soon',
+      diff,
+      label: `Còn ${diff} ngày`,
+      badgeClass: 'bg-amber-400 text-slate-950 font-bold',
+      rowClass: 'record-row-yellow',
+      cardClass: 'record-card-yellow'
+    };
   }
-  return { status: 'in_progress', diff, label: `Còn ${diff} ngày`, badgeClass: 'bg-sky-50 text-sky-800 border border-sky-200' };
+  // Xanh lá: Còn hạn trên 3 ngày (Nếu được ghim thì ưu tiên nền vàng nổi bật)
+  return {
+    status: 'green',
+    diff,
+    label: `Còn ${diff} ngày`,
+    badgeClass: 'bg-emerald-600 text-white font-semibold',
+    rowClass: pinned ? 'record-row-yellow' : 'record-row-green',
+    cardClass: pinned ? 'record-card-yellow' : 'record-card-green'
+  };
 }
 
 function getVisibleRecords() {
@@ -208,12 +266,10 @@ function setQuickFilter(filterKey) {
   state.quickFilter = filterKey;
   document.querySelectorAll('.kpi-card').forEach(btn => {
     btn.classList.remove('border-2', 'border-teal-600');
-    btn.classList.add('border', 'border-slate-200');
   });
   const activeKey = filterKey === 'urgent' ? 'overdue' : filterKey;
   const activeBtn = document.getElementById('kpi-' + activeKey);
   if (activeBtn) {
-    activeBtn.classList.remove('border', 'border-slate-200');
     activeBtn.classList.add('border-2', 'border-teal-600');
   }
   renderRecords();
@@ -232,31 +288,36 @@ function switchViewMode(mode) {
   renderRecords();
 }
 
+// RENDER TAB 1: CHỈ HỒ SƠ ĐANG XỬ LÝ (CHƯA HOÀN THÀNH)
 function renderRecords() {
-  const visible = getVisibleRecords();
-  let cOverdue = 0, cDueSoon = 0, cProgress = 0, cCompleted = 0, cPinned = 0;
+  const allVisible = getVisibleRecords();
+  const activeRecords = allVisible.filter(r => !isRecordCompleted(r));
+  const completedRecords = allVisible.filter(r => isRecordCompleted(r));
 
-  visible.forEach(r => {
+  let cOverdue = 0, cDueSoon = 0, cGreen = 0, cPinned = 0;
+
+  activeRecords.forEach(r => {
     if (hasPinnedNotes(r)) cPinned++;
     const meta = getDeadlineMeta(r);
-    if (meta.status === 'completed') cCompleted++;
-    else if (meta.status === 'overdue') { cOverdue++; cProgress++; }
-    else if (meta.status === 'due_soon') { cDueSoon++; cProgress++; }
-    else cProgress++;
+    if (meta.status === 'overdue') cOverdue++;
+    else if (meta.status === 'due_soon') cDueSoon++;
+    else cGreen++;
   });
 
-  document.getElementById('stat-total').textContent = visible.length;
+  document.getElementById('nav-active-count').textContent = activeRecords.length;
+  document.getElementById('nav-completed-count').textContent = completedRecords.length;
+  document.getElementById('stat-total').textContent = activeRecords.length;
+  document.getElementById('stat-green').textContent = cGreen;
+  document.getElementById('stat-due-soon').textContent = cDueSoon;
+  document.getElementById('stat-overdue').textContent = cOverdue;
   document.getElementById('stat-pinned').textContent = cPinned;
   document.getElementById('stat-pinned-top').textContent = cPinned;
-  document.getElementById('stat-overdue').textContent = cOverdue;
-  document.getElementById('stat-due-soon').textContent = cDueSoon;
-  document.getElementById('stat-progress').textContent = cProgress;
-  document.getElementById('stat-completed').textContent = cCompleted;
+  document.getElementById('stat-completed').textContent = completedRecords.length;
 
   const banner = document.getElementById('urgent-banner');
   if (cOverdue > 0 || cDueSoon > 0) {
     banner.classList.remove('hidden');
-    document.getElementById('urgent-banner-desc').textContent = `Hiện có ${cOverdue} hồ sơ quá hạn và ${cDueSoon} hồ sơ sắp đến hạn trong 3 ngày tới.`;
+    document.getElementById('urgent-banner-desc').textContent = `Hiện có ${cOverdue} hồ sơ quá hạn (Đỏ) và ${cDueSoon} hồ sơ sắp đến hạn dưới 3 ngày (Vàng).`;
   } else {
     banner.classList.add('hidden');
   }
@@ -265,18 +326,18 @@ function renderRecords() {
   const fAssignee = document.getElementById('filter-assignee').value;
   const fType = document.getElementById('filter-type').value;
 
-  const filtered = visible.filter(r => {
+  const filtered = activeRecords.filter(r => {
     const meta = getDeadlineMeta(r);
     if (state.quickFilter === 'pinned' && !hasPinnedNotes(r)) return false;
     if (state.quickFilter === 'overdue' && meta.status !== 'overdue') return false;
     if (state.quickFilter === 'due_soon' && meta.status !== 'due_soon') return false;
+    if (state.quickFilter === 'green' && meta.status !== 'green') return false;
     if (state.quickFilter === 'urgent' && meta.status !== 'overdue' && meta.status !== 'due_soon') return false;
-    if (state.quickFilter === 'in_progress' && meta.status === 'completed') return false;
-    if (state.quickFilter === 'completed' && meta.status !== 'completed') return false;
     if (fAssignee && r.assignee !== fAssignee) return false;
     if (fType && r.type !== fType) return false;
     if (q) {
-      const hay = `${r.code} ${r.owner} ${r.phone} ${r.address} ${r.sheetNo || ''} ${r.parcelNo || ''} ${r.type}`.toLowerCase();
+      const phoneStr = normalizePhone(r.phone);
+      const hay = `${r.code} ${r.owner} ${phoneStr} ${r.address} ${r.sheetNo || ''} ${r.parcelNo || ''} ${r.type}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -308,49 +369,49 @@ function renderRecords() {
       const netProfit = totalRev - totalExp;
       const driveUrl = (r.drive && r.drive.url) ? r.drive.url : DEFAULT_DRIVE_FOLDER_URL;
       const docCount = (r.drive && r.drive.files) ? r.drive.files.length : 0;
+      const phoneDisplay = normalizePhone(r.phone);
 
       return `
-        <tr class="hover:bg-slate-50/90 transition ${isPinnedRecord ? 'record-row-pinned' : ''}">
+        <tr onclick="openDetailModal('${r.id}')" title="Bấm vào thanh hồ sơ để xem chi tiết" class="cursor-pointer transition ${meta.rowClass}">
           <td class="py-3 px-3.5 align-top">
             <div class="flex flex-wrap items-center gap-1.5">
               ${isPinnedRecord ? `<span class="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-white shadow-2xs">📌 NỔI BẬT</span>` : ''}
-              <button onclick="openDetailModal('${r.id}')" class="font-mono font-bold text-teal-800 hover:underline cursor-pointer">${r.code}</button>
-              <a href="${driveUrl}" target="_blank" title="Mở thư mục Google Drive" class="text-slate-400 hover:text-teal-600"><i data-lucide="folder-open" class="w-3.5 h-3.5"></i></a>
-              ${docCount > 0 ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-teal-50 text-teal-700 border border-teal-200 font-semibold">${docCount} file</span>` : ''}
+              <span class="font-mono font-bold text-teal-900">${r.code}</span>
+              <a href="${driveUrl}" target="_blank" onclick="event.stopPropagation()" title="Mở thư mục Google Drive" class="text-slate-500 hover:text-teal-700"><i data-lucide="folder-open" class="w-3.5 h-3.5"></i></a>
+              ${docCount > 0 ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-white/80 text-teal-800 border border-teal-300 font-semibold">${docCount} file</span>` : ''}
             </div>
-            <div class="font-semibold text-slate-700 mt-0.5">${r.type}</div>
-            ${displayNote ? `<div class="mt-1 inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded ${displayNote.pinned ? 'bg-amber-200/80 text-amber-950 border border-amber-400 font-semibold' : 'bg-slate-100 text-slate-700 border border-slate-200'} max-w-[240px] truncate" title="${displayNote.text}"><i data-lucide="pin" class="w-2.5 h-2.5 shrink-0"></i> ${displayNote.text}</div>` : ''}
+            <div class="font-semibold text-slate-800 mt-0.5">${r.type}</div>
+            ${displayNote ? `<div class="mt-1 inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded ${displayNote.pinned ? 'bg-amber-200 text-amber-950 border border-amber-400 font-semibold' : 'bg-white/80 text-slate-700 border border-slate-300'} max-w-[240px] truncate" title="${displayNote.text}"><i data-lucide="pin" class="w-2.5 h-2.5 shrink-0"></i> ${displayNote.text}</div>` : ''}
           </td>
           <td class="py-3 px-3.5 align-top">
-            <div class="font-bold text-slate-800">${r.owner}</div>
-            <div class="text-[11px] text-slate-500">${r.phone} • DT: ${r.area || '0'} m²</div>
-            <div class="text-[11px] text-slate-500">${r.address}</div>
+            <div class="font-bold text-slate-900">${r.owner}</div>
+            <div class="text-[11px] text-slate-700 font-mono">${phoneDisplay || '---'} • <span class="font-sans">DT: ${r.area || '0'} m²</span></div>
+            <div class="text-[11px] text-slate-600">${r.address}</div>
           </td>
           <td class="py-3 px-3.5 align-top text-center">
-            <span class="inline-block font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-800">${r.sheetNo || '---'}</span>
+            <span class="inline-block font-mono font-bold px-2 py-0.5 rounded bg-white/80 border border-slate-300 text-slate-800">${r.sheetNo || '---'}</span>
           </td>
           <td class="py-3 px-3.5 align-top text-center">
-            <span class="inline-block font-mono font-bold px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200">${r.parcelNo || '---'}</span>
+            <span class="inline-block font-mono font-bold px-2 py-0.5 rounded bg-white/90 text-teal-900 border border-teal-300">${r.parcelNo || '---'}</span>
           </td>
           <td class="py-3 px-3.5 align-top">
-            <span class="inline-block px-2 py-0.5 rounded-md text-[11px] ${meta.badgeClass}">${meta.label}</span>
-            <div class="text-[11px] text-slate-500 mt-1">Hạn: <b>${formatDateVN(r.dueDate)}</b></div>
+            <span class="inline-block px-2 py-0.5 rounded-md text-[11px] shadow-2xs ${meta.badgeClass}">${meta.label}</span>
+            <div class="text-[11px] text-slate-700 mt-1">Hạn: <b>${formatDateVN(r.dueDate)}</b></div>
           </td>
           <td class="py-3 px-3.5 align-top">
-            <div class="font-semibold text-slate-700">${r.stage}</div>
-            <div class="text-[11px] text-slate-500 mt-0.5">PT: ${staffName}${r.ctv ? ` • CTV: ${r.ctv}` : ''}</div>
+            <div class="font-semibold text-slate-800">${r.stage}</div>
+            <div class="text-[11px] text-slate-600 mt-0.5">PT: ${staffName}${r.ctv ? ` • CTV: ${r.ctv}` : ''}</div>
           </td>
           <td class="py-3 px-3.5 align-top ${isCtv ? 'hidden' : ''}">
-            <div class="font-bold text-slate-800">Thu: ${formatMoney(totalRev)}</div>
-            <div class="text-[11px] text-rose-600">Chi: ${formatMoney(totalExp)}</div>
-            <div class="text-[11px] font-bold ${netProfit >= 0 ? 'text-emerald-700' : 'text-rose-700'}">Lãi: ${formatMoney(netProfit)}</div>
+            <div class="font-bold text-slate-900">Thu: ${formatMoney(totalRev)}</div>
+            <div class="text-[11px] text-rose-700">Chi: ${formatMoney(totalExp)}</div>
+            <div class="text-[11px] font-bold ${netProfit >= 0 ? 'text-emerald-800' : 'text-rose-800'}">Lãi: ${formatMoney(netProfit)}</div>
           </td>
-          <td class="py-3 px-3.5 align-top text-right">
+          <td class="py-3 px-3.5 align-top text-right" onclick="event.stopPropagation()">
             <div class="inline-flex items-center gap-1">
-              <button onclick="openDetailModal('${r.id}')" title="Chi tiết, Chi phí & Ghi chú" class="px-2.5 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-800 font-semibold rounded-lg cursor-pointer">Chi tiết</button>
-              ${meta.status !== 'completed' ? `<button onclick="quickExtendRecord('${r.id}', 3)" title="Gia hạn thêm 3 ngày" class="px-2 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold rounded-lg cursor-pointer">+3d</button>` : ''}
-              <button onclick="copyZaloSingle('${r.id}')" title="Sao chép nhắc hạn Zalo" class="p-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 rounded-lg cursor-pointer"><i data-lucide="send" class="w-3.5 h-3.5"></i></button>
-              ${canDelete ? `<button onclick="deleteRecordById('${r.id}')" title="Xóa hồ sơ (Quyền Quản lý)" class="p-1.5 bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white rounded-lg transition cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+              <button onclick="quickExtendRecord('${r.id}', 3)" title="Gia hạn thêm 3 ngày" class="px-2 py-1.5 bg-white/90 hover:bg-amber-100 text-amber-900 border border-amber-300 font-semibold rounded-lg cursor-pointer">+3d</button>
+              <button onclick="copyZaloSingle('${r.id}')" title="Sao chép nhắc hạn Zalo" class="p-1.5 bg-white/90 hover:bg-sky-100 text-sky-700 border border-sky-200 rounded-lg cursor-pointer"><i data-lucide="send" class="w-3.5 h-3.5"></i></button>
+              ${canDelete ? `<button onclick="deleteRecordById('${r.id}')" title="Xóa hồ sơ (Quyền Quản lý)" class="p-1.5 bg-white/90 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 rounded-lg transition cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
             </div>
           </td>
         </tr>
@@ -359,16 +420,109 @@ function renderRecords() {
   }
 
   renderTimelineView(filtered);
+  renderCompletedRecords();
   if (window.lucide) lucide.createIcons();
+}
+
+// RENDER TAB 1B: HỒ SƠ ĐÃ HOÀN THÀNH
+function renderCompletedRecords() {
+  const tbody = document.getElementById('completed-tbody');
+  const empty = document.getElementById('completed-empty-state');
+  const totalEl = document.getElementById('completed-tab-total');
+  if (!tbody) return;
+
+  const allCompleted = getVisibleRecords().filter(r => isRecordCompleted(r));
+  if (totalEl) totalEl.textContent = allCompleted.length;
+
+  const qInput = document.getElementById('completed-search-input');
+  const q = qInput ? qInput.value.trim().toLowerCase() : '';
+
+  const filtered = allCompleted.filter(r => {
+    if (!q) return true;
+    const phoneStr = normalizePhone(r.phone);
+    const hay = `${r.code} ${r.owner} ${phoneStr} ${r.address} ${r.sheetNo || ''} ${r.parcelNo || ''} ${r.type}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  const isCtv = state.currentUser && state.currentUser.role === 'ctv';
+  const canDelete = isAdminUser();
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = '';
+    if (empty) empty.classList.remove('hidden');
+    return;
+  }
+
+  if (empty) empty.classList.add('hidden');
+  tbody.innerHTML = filtered.map(r => {
+    const staffObj = state.users.find(u => u.username === r.assignee);
+    const staffName = staffObj ? staffObj.fullName : r.assignee;
+    const totalRev = Number(r.totalFee) || 0;
+    const totalExp = getTotalExpense(r);
+    const netProfit = totalRev - totalExp;
+    const phoneDisplay = normalizePhone(r.phone);
+
+    return `
+      <tr onclick="openDetailModal('${r.id}')" title="Bấm vào thanh hồ sơ để xem chi tiết" class="cursor-pointer bg-emerald-50/30 hover:bg-emerald-50/80 border-l-4 border-emerald-500 transition">
+        <td class="py-3 px-3.5 align-top">
+          <div class="font-mono font-bold text-teal-900">${r.code}</div>
+          <div class="font-semibold text-slate-700 mt-0.5">${r.type}</div>
+        </td>
+        <td class="py-3 px-3.5 align-top">
+          <div class="font-bold text-slate-900">${r.owner}</div>
+          <div class="text-[11px] text-slate-600 font-mono">${phoneDisplay || '---'} • <span class="font-sans">DT: ${r.area || '0'} m²</span></div>
+          <div class="text-[11px] text-slate-500">${r.address}</div>
+        </td>
+        <td class="py-3 px-3.5 align-top text-center">
+          <span class="inline-block font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-800">${r.sheetNo || '---'}</span>
+        </td>
+        <td class="py-3 px-3.5 align-top text-center">
+          <span class="inline-block font-mono font-bold px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200">${r.parcelNo || '---'}</span>
+        </td>
+        <td class="py-3 px-3.5 align-top">
+          <span class="inline-block px-2 py-0.5 rounded-md text-[11px] bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold">✓ Đã trả kết quả</span>
+          <div class="text-[11px] text-slate-500 mt-1">Hạn gốc: ${formatDateVN(r.dueDate)}</div>
+        </td>
+        <td class="py-3 px-3.5 align-top">
+          <div class="font-semibold text-slate-700">${staffName}</div>
+          ${r.ctv ? `<div class="text-[11px] text-slate-500">CTV: ${r.ctv}</div>` : ''}
+        </td>
+        <td class="py-3 px-3.5 align-top ${isCtv ? 'hidden' : ''}">
+          <div class="font-bold text-slate-900">Thu: ${formatMoney(totalRev)}</div>
+          <div class="text-[11px] text-rose-600">Chi: ${formatMoney(totalExp)}</div>
+          <div class="text-[11px] font-bold ${netProfit >= 0 ? 'text-emerald-700' : 'text-rose-700'}">Lãi: ${formatMoney(netProfit)}</div>
+        </td>
+        <td class="py-3 px-3.5 align-top text-right" onclick="event.stopPropagation()">
+          <div class="inline-flex items-center gap-1">
+            <button onclick="reopenCompletedRecord('${r.id}')" title="Chuyển lại về Đang xử lý" class="px-2.5 py-1.5 bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 font-semibold rounded-lg cursor-pointer">Mở lại</button>
+            ${canDelete ? `<button onclick="deleteRecordById('${r.id}')" title="Xóa hồ sơ" class="p-1.5 bg-white hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 rounded-lg transition cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+  if (window.lucide) lucide.createIcons();
+}
+
+function reopenCompletedRecord(id) {
+  const rec = state.records.find(r => r.id === id);
+  if (!rec) return;
+  rec.stage = WORKFLOW_STAGES[3];
+  const nowStr = new Date().toLocaleString('vi-VN');
+  const actor = state.currentUser ? state.currentUser.fullName : 'Cán bộ';
+  rec.history.unshift({ time: nowStr, user: actor, action: 'Khôi phục hồ sơ từ tab Đã hoàn thành về Đang xử lý.' });
+  pushSystemLog(`Mở lại hồ sơ ${rec.code} (${rec.owner}).`);
+  saveAllState();
+  renderRecords();
+  showToast(`Đã chuyển hồ sơ ${rec.code} về danh sách Đang xử lý!`);
 }
 
 function renderTimelineView(list) {
   const container = document.getElementById('view-timeline-container');
   const groups = [
-    { title: 'Quá hạn trả kết quả (Xử lý ngay)', color: 'border-rose-300 bg-rose-50/50', items: list.filter(r => getDeadlineMeta(r).status === 'overdue') },
-    { title: 'Sắp đến hạn trong 3 ngày tới', color: 'border-amber-300 bg-amber-50/50', items: list.filter(r => getDeadlineMeta(r).status === 'due_soon') },
-    { title: 'Đang triển khai đúng tiến độ', color: 'border-sky-200 bg-white', items: list.filter(r => getDeadlineMeta(r).status === 'in_progress') },
-    { title: 'Đã hoàn thành & Trả kết quả', color: 'border-emerald-200 bg-emerald-50/30', items: list.filter(r => getDeadlineMeta(r).status === 'completed') }
+    { title: '🔴 Đỏ — Quá hạn trả kết quả (Xử lý ngay)', color: 'border-rose-300 bg-rose-50/50', items: list.filter(r => getDeadlineMeta(r).status === 'overdue') },
+    { title: '🟡 Vàng — Sắp đến hạn trong 3 ngày tới', color: 'border-amber-300 bg-amber-50/50', items: list.filter(r => getDeadlineMeta(r).status === 'due_soon') },
+    { title: '🟢 Xanh — Còn hạn trên 3 ngày', color: 'border-emerald-300 bg-emerald-50/40', items: list.filter(r => getDeadlineMeta(r).status === 'green') }
   ];
 
   container.innerHTML = groups.map(g => `
@@ -380,19 +534,19 @@ function renderTimelineView(list) {
             const meta = getDeadlineMeta(r);
             const isPinned = hasPinnedNotes(r);
             return `
-              <div onclick="openDetailModal('${r.id}')" class="bg-white p-3 rounded-xl border border-slate-200 hover:border-teal-600 cursor-pointer transition shadow-2xs ${isPinned ? 'record-card-pinned' : ''}">
+              <div onclick="openDetailModal('${r.id}')" class="p-3 rounded-xl cursor-pointer transition shadow-2xs ${meta.cardClass}">
                 <div class="flex items-center justify-between gap-1">
                   <div class="flex items-center gap-1.5">
                     ${isPinned ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-white">📌</span>` : ''}
-                    <span class="font-mono text-xs font-bold text-teal-800">${r.code}</span>
+                    <span class="font-mono text-xs font-bold text-teal-900">${r.code}</span>
                   </div>
                   <span class="text-[10px] px-2 py-0.5 rounded ${meta.badgeClass}">${meta.label}</span>
                 </div>
-                <div class="font-bold text-xs text-slate-800 mt-1">${r.owner} — ${r.type}</div>
-                <div class="text-[11px] text-slate-500 mt-0.5">${r.address} • Tờ <b>${r.sheetNo || '-'}</b> / Thửa <b>${r.parcelNo || '-'}</b></div>
-                <div class="text-[11px] text-slate-600 mt-1.5 pt-1.5 border-t border-slate-100 flex justify-between">
+                <div class="font-bold text-xs text-slate-900 mt-1">${r.owner} — ${r.type}</div>
+                <div class="text-[11px] text-slate-700 mt-0.5">${r.address} • Tờ <b>${r.sheetNo || '-'}</b> / Thửa <b>${r.parcelNo || '-'}</b></div>
+                <div class="text-[11px] text-slate-700 mt-1.5 pt-1.5 border-t border-black/10 flex justify-between">
                   <span>Hạn: <b>${formatDateVN(r.dueDate)}</b></span>
-                  <span class="text-teal-700 font-semibold">Mở chi tiết →</span>
+                  <span class="text-teal-800 font-semibold">Mở chi tiết →</span>
                 </div>
               </div>
             `;
@@ -491,7 +645,7 @@ document.getElementById('record-form').addEventListener('submit', async function
     code,
     type: document.getElementById('rec-type').value,
     owner,
-    phone: document.getElementById('rec-phone').value.trim(),
+    phone: normalizePhone(document.getElementById('rec-phone').value),
     cccd: document.getElementById('rec-cccd').value.trim(),
     address,
     sheetNo: document.getElementById('rec-sheet-no').value.trim(),
@@ -610,6 +764,7 @@ function openDetailModal(id) {
   const meta = getDeadlineMeta(rec);
   const isCtv = state.currentUser && state.currentUser.role === 'ctv';
   const isPinned = hasPinnedNotes(rec);
+  const phoneDisplay = normalizePhone(rec.phone);
 
   document.getElementById('det-code').textContent = rec.code;
   const badge = document.getElementById('det-deadline-badge');
@@ -621,7 +776,7 @@ function openDetailModal(id) {
 
   document.getElementById('det-title').textContent = `${rec.type} — ${rec.owner}`;
   document.getElementById('det-owner').textContent = rec.owner;
-  document.getElementById('det-phone').textContent = `${rec.phone}${rec.cccd ? ' • CCCD: ' + rec.cccd : ''}`;
+  document.getElementById('det-phone').textContent = `${phoneDisplay || '---'}${rec.cccd ? ' • CCCD: ' + rec.cccd : ''}`;
   document.getElementById('det-parcel').textContent = `Tờ số: ${rec.sheetNo || '---'} | Thửa số: ${rec.parcelNo || '---'} (${rec.area || '0'} m²)`;
   document.getElementById('det-address').textContent = rec.address;
   document.getElementById('det-due').textContent = `${formatDateVN(rec.dueDate)} (${meta.label})`;
@@ -972,9 +1127,16 @@ function updateDetailStage(newStage) {
   rec.history.unshift({ time: nowStr, user: actor, action: `Chuyển bước xử lý sang: ${newStage}` });
   pushSystemLog(`Hồ sơ ${rec.code} chuyển sang "${newStage}".`);
   saveAllState();
-  openDetailModal(rec.id);
   renderRecords();
-  showToast('Đã cập nhật tiến độ hồ sơ!');
+
+  // Nếu chọn Hoàn thành & Trả kết quả -> đóng chi tiết và thông báo đã chuyển sang tab Đã hoàn thành
+  if (newStage === WORKFLOW_STAGES[4]) {
+    closeDetailModal();
+    showToast(`Hồ sơ ${rec.code} đã hoàn thành và tự động chuyển sang tab "Đã hoàn thành"!`);
+  } else {
+    openDetailModal(rec.id);
+    showToast('Đã cập nhật tiến độ hồ sơ!');
+  }
 }
 
 function quickExtendRecord(id, extraDays) {
@@ -1010,7 +1172,7 @@ function editCurrentDetail() {
   document.getElementById('rec-code').value = rec.code;
   document.getElementById('rec-type').value = rec.type;
   document.getElementById('rec-owner').value = rec.owner;
-  document.getElementById('rec-phone').value = rec.phone;
+  document.getElementById('rec-phone').value = normalizePhone(rec.phone);
   document.getElementById('rec-cccd').value = rec.cccd || '';
   document.getElementById('rec-address').value = rec.address;
   document.getElementById('rec-sheet-no').value = rec.sheetNo || '';
@@ -1062,7 +1224,7 @@ async function uploadFilesToDrive() {
             subfolder,
             fileName: `${docTitle}_${file.name}`,
             mimeType: file.type || 'application/octet-stream',
-            base64Data: base64.split(',')[1]
+            base64Data: b64.split(',')[1]
           })
         });
         const data = await resp.json();
@@ -1089,7 +1251,7 @@ function fileToBase64(file) {
   });
 }
 
-// EXCEL EXPORT (.XLSX)
+// EXCEL EXPORT (.XLSX — GIỮ NGUYÊN SỐ 0 ĐẦU SĐT & CCCD)
 function exportToExcel() {
   if (typeof XLSX === 'undefined') {
     showToast('Thư viện xuất Excel đang tải, vui lòng thử lại sau 2 giây.');
@@ -1107,8 +1269,8 @@ function exportToExcel() {
       'Mã hồ sơ': r.code,
       'Thủ tục': r.type,
       'Chủ sử dụng đất': r.owner,
-      'Số điện thoại': r.phone,
-      'Số CCCD': r.cccd || '',
+      'Số điện thoại': normalizePhone(r.phone),
+      'Số CCCD': r.cccd ? String(r.cccd) : '',
       'Địa chỉ thửa đất': r.address,
       'Số tờ': r.sheetNo || '',
       'Số thửa': r.parcelNo || '',
@@ -1130,6 +1292,18 @@ function exportToExcel() {
   });
 
   const ws = XLSX.utils.json_to_sheet(rows);
+  // Ép cột SĐT (E) và CCCD (F) thành định dạng Text '@' để Excel không cắt mất số 0 đầu
+  const range = XLSX.utils.decode_range(ws['!ref']);
+  for (let R = range.s.r + 1; R <= range.e.r; ++R) {
+    ['E', 'F'].forEach(col => {
+      const cellRef = col + (R + 1);
+      if (ws[cellRef]) {
+        ws[cellRef].t = 's';
+        ws[cellRef].z = '@';
+      }
+    });
+  }
+
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'TheoDoiHoSo');
   const today = new Date().toISOString().slice(0, 10);
@@ -1144,7 +1318,8 @@ function copyZaloSingle(id) {
   if (!r) return;
   const meta = getDeadlineMeta(r);
   const staff = state.users.find(u => u.username === r.assignee);
-  const msg = `[NHẮC HẠN HỒ SƠ ĐỊA CHÍNH]\n- Mã HS: ${r.code}\n- Chủ đất: ${r.owner} (${r.phone})\n- Thủ tục: ${r.type}\n- Địa chỉ: ${r.address} (Tờ ${r.sheetNo || '-'} / Thửa ${r.parcelNo || '-'})\n- Hạn trả KQ: ${formatDateVN(r.dueDate)} (${meta.label})\n- Phụ trách: ${staff ? staff.fullName : r.assignee}\n- Tiến độ: ${r.stage}`;
+  const phoneDisplay = normalizePhone(r.phone);
+  const msg = `[NHẮC HẠN HỒ SƠ ĐỊA CHÍNH]\n- Mã HS: ${r.code}\n- Chủ đất: ${r.owner} (${phoneDisplay})\n- Thủ tục: ${r.type}\n- Địa chỉ: ${r.address} (Tờ ${r.sheetNo || '-'} / Thửa ${r.parcelNo || '-'})\n- Hạn trả KQ: ${formatDateVN(r.dueDate)} (${meta.label})\n- Phụ trách: ${staff ? staff.fullName : r.assignee}\n- Tiến độ: ${r.stage}`;
   navigator.clipboard.writeText(msg);
   showToast('Đã sao chép nội dung nhắc hẹn gửi Zalo!');
 }
@@ -1155,6 +1330,7 @@ function copyZaloSingleDetail() {
 
 async function sendZaloDigest() {
   const urgentList = getVisibleRecords().filter(r => {
+    if (isRecordCompleted(r)) return false;
     const st = getDeadlineMeta(r).status;
     return st === 'overdue' || st === 'due_soon';
   });
@@ -1209,6 +1385,7 @@ function loadTemplateContent() {
   const editor = document.getElementById('a4-editor-area');
   if (!rec) return;
 
+  const phoneDisplay = normalizePhone(rec.phone);
   const today = new Date();
   const dateLine = `ngày ${today.getDate()} tháng ${today.getMonth() + 1} năm ${today.getFullYear()}`;
   const parcelText = `Tờ bản đồ số ${rec.sheetNo || '.....'}, Thửa đất số ${rec.parcelNo || '.....'}`;
@@ -1228,7 +1405,7 @@ function loadTemplateContent() {
       </div>
       <p><b>Kính gửi:</b> Văn phòng Đăng ký đất đai / Chi nhánh Văn phòng Đăng ký đất đai khu vực.</p>
       <p><b>1. Người sử dụng đất, chủ sở hữu tài sản gắn liền với đất:</b></p>
-      <p>- Họ và tên: <b>${rec.owner.toUpperCase()}</b>; Số điện thoại: ${rec.phone}</p>
+      <p>- Họ và tên: <b>${rec.owner.toUpperCase()}</b>; Số điện thoại: ${phoneDisplay}</p>
       <p>- Số định danh cá nhân / CCCD: <b>${rec.cccd || '........................................'}</b></p>
       <p>- Địa chỉ thường trú: ${rec.address}</p>
       <p><b>2. Thửa đất đăng ký biến động:</b></p>
@@ -1248,7 +1425,7 @@ function loadTemplateContent() {
         HỢP ĐỒNG CHUYỂN NHƯỢNG QUYỀN SỬ DỤNG ĐẤT
       </div>
       <p>Hôm nay, ${dateLine}, tại Văn phòng Công chứng / UBND xã, chúng tôi gồm có:</p>
-      <p><b>BÊN CHUYỂN NHƯỢNG (BÊN A):</b> Ông/Bà <b>${rec.owner.toUpperCase()}</b> — Số CCCD: ${rec.cccd || '....................'} — Địa chỉ: ${rec.address} — ĐT: ${rec.phone}.</p>
+      <p><b>BÊN CHUYỂN NHƯỢNG (BÊN A):</b> Ông/Bà <b>${rec.owner.toUpperCase()}</b> — Số CCCD: ${rec.cccd || '....................'} — Địa chỉ: ${rec.address} — ĐT: ${phoneDisplay}.</p>
       <p><b>BÊN NHẬN CHUYỂN NHƯỢNG (BÊN B):</b> Ông/Bà .................................................. — Số CCCD: ............................ — Địa chỉ: ....................................................</p>
       <p><b>Điều 1. Đối tượng của hợp đồng:</b> Bên A đồng ý chuyển nhượng cho Bên B quyền sử dụng thửa đất tại địa chỉ: <b>${rec.address}</b>, thuộc <b>${parcelText}</b>, diện tích <b>${rec.area || '.....'} m²</b>.</p>
       <p><b>Điều 2. Giá chuyển nhượng và phương thức thanh toán:</b> Giá chuyển nhượng theo thỏa thuận là .............................. đồng, thanh toán bằng tiền mặt hoặc chuyển khoản.</p>
@@ -1298,7 +1475,7 @@ function loadTemplateContent() {
         PHIẾU TIẾP NHẬN HỒ SƠ VÀ HẸN TRẢ KẾT QUẢ
       </div>
       <p style="text-align:center;"><b>Mã số hồ sơ: ${rec.code}</b></p>
-      <p>- Đã tiếp nhận hồ sơ của Ông/Bà: <b>${rec.owner}</b> — Điện thoại: <b>${rec.phone}</b></p>
+      <p>- Đã tiếp nhận hồ sơ của Ông/Bà: <b>${rec.owner}</b> — Điện thoại: <b>${phoneDisplay}</b></p>
       <p>- Nội dung yêu cầu giải quyết: <b>${rec.type}</b></p>
       <p>- Địa chỉ thửa đất: <b>${rec.address}</b> (<b>${parcelText}</b>)</p>
       <p>- Ngày nhận hồ sơ: <b>${formatDateVN(rec.receiveDate)}</b></p>
@@ -1450,8 +1627,9 @@ function deleteUser(username) {
 
 // NAVIGATION & HELPERS
 function switchMainTab(tabName) {
-  ['records', 'editor', 'cloud', 'audit', 'users'].forEach(t => {
-    document.getElementById('tab-' + t).classList.toggle('hidden', t !== tabName);
+  ['records', 'completed', 'editor', 'cloud', 'audit', 'users'].forEach(t => {
+    const tabEl = document.getElementById('tab-' + t);
+    if (tabEl) tabEl.classList.toggle('hidden', t !== tabName);
     const btn = document.getElementById('nav-' + t);
     if (btn) {
       if (t === tabName) {
@@ -1463,6 +1641,7 @@ function switchMainTab(tabName) {
       }
     }
   });
+  if (tabName === 'completed') renderCompletedRecords();
   if (tabName === 'editor') loadTemplateContent();
   if (tabName === 'audit') renderSystemLogs();
   if (tabName === 'users') renderUsersList();

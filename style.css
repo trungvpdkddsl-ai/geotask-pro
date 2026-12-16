@@ -10,20 +10,46 @@ body {
   box-shadow: 0 2px 6px rgba(15, 118, 110, 0.25);
 }
 
-/* Làm nổi bật dòng/thẻ hồ sơ khi có ghi chú được ghim */
-.record-row-pinned {
-  background-color: #fffbeb !important;
-  border-left: 4px solid #f59e0b !important;
+/* 3 MÀU CẢNH BÁO HẠN CHO THANH HỒ SƠ */
+/* 1. Xanh lá: Còn hạn (> 3 ngày) */
+.record-row-green {
+  background-color: #f0fdf4;
+  border-left: 4px solid #10b981;
+}
+.record-row-green:hover {
+  background-color: #dcfce7;
 }
 
-.record-row-pinned:hover {
-  background-color: #fef3c7 !important;
+/* 2. Vàng: Sắp đến hạn (<= 3 ngày) hoặc có ghi chú ghim nổi bật */
+.record-row-yellow {
+  background-color: #fffbeb;
+  border-left: 4px solid #f59e0b;
+}
+.record-row-yellow:hover {
+  background-color: #fef3c7;
 }
 
-.record-card-pinned {
+/* 3. Đỏ: Quá hạn trả kết quả */
+.record-row-red {
+  background-color: #fff1f2;
+  border-left: 4px solid #e11d48;
+}
+.record-row-red:hover {
+  background-color: #ffe4e6;
+}
+
+/* Thẻ lịch hạn */
+.record-card-green {
+  background-color: #f0fdf4 !important;
+  border: 1.5px solid #34d399 !important;
+}
+.record-card-yellow {
   background-color: #fffbeb !important;
   border: 2px solid #f59e0b !important;
-  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.15) !important;
+}
+.record-card-red {
+  background-color: #fff1f2 !important;
+  border: 2px solid #f43f5e !important;
 }
 
 /* Khổ giấy in A4 cho trình soạn thảo biểu mẫu */
