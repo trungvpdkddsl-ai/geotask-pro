@@ -3,10 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GeoTask Pro v2.6 — Quản lý Hồ sơ Đo đạc & Địa chính</title>
+  <title>GeoTask Pro v3.0 — Firebase Realtime & Google Drive</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <!-- Firebase Compat SDKs cho đồng bộ Firestore Realtime -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -19,8 +22,8 @@
         <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-teal-700 text-white font-extrabold text-lg shadow-md">
           GT
         </div>
-        <h1 class="text-xl font-extrabold text-slate-900">GeoTask Pro v2.6</h1>
-        <p class="text-xs text-slate-500">Hệ thống Quản lý Hồ sơ Đo đạc, Địa chính & Đồng bộ Cloud</p>
+        <h1 class="text-xl font-extrabold text-slate-900">GeoTask Pro v3.0</h1>
+        <p class="text-xs text-slate-500">Quản lý Hồ sơ Đo đạc, Địa chính — Firebase Realtime &amp; Drive</p>
       </div>
 
       <form id="login-form" class="space-y-4 text-xs">
@@ -58,7 +61,7 @@
               <span class="font-extrabold text-sm tracking-tight">GeoTask Pro</span>
               <button id="sync-status-btn" type="button" onclick="manualSyncNow(true)" title="Bấm để đồng bộ ngay giữa Máy tính & Điện thoại" class="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/40 font-semibold flex items-center gap-1.5 cursor-pointer">
                 <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
-                <span id="sync-status-text">Chưa bật đồng bộ Cloud</span>
+                <span id="sync-status-text">Chưa bật Firebase Cloud</span>
               </button>
             </div>
             <div class="text-[11px] text-slate-400">
@@ -79,7 +82,7 @@
             📄 Biểu mẫu 2024
           </button>
           <button id="nav-cloud" onclick="switchMainTab('cloud')" class="text-slate-300 hover:bg-slate-800 px-3 py-2 rounded-lg transition cursor-pointer">
-            ☁️ Drive & Đồng bộ
+            ☁️ Drive &amp; Đồng bộ
           </button>
           <button id="nav-audit" onclick="switchMainTab('audit')" class="admin-only hidden text-slate-300 hover:bg-slate-800 px-3 py-2 rounded-lg transition cursor-pointer">
             🕒 Nhật ký
@@ -124,7 +127,7 @@
           </div>
         </div>
 
-        <!-- THẺ THỐNG KÊ KPI (BẤM ĐỂ LỌC NHANH) -->
+        <!-- THẺ THỐNG KÊ KPI -->
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           <button id="kpi-all" onclick="setQuickFilter('all')" class="kpi-card border-2 border-teal-600 bg-white p-3.5 rounded-xl shadow-sm text-left hover:shadow transition cursor-pointer">
             <div class="text-[11px] font-semibold text-slate-500">Đang xử lý</div>
@@ -204,12 +207,12 @@
             <table class="w-full text-left border-collapse text-xs">
               <thead>
                 <tr class="bg-slate-800 text-white uppercase text-[11px] tracking-wider">
-                  <th class="py-3 px-3.5">Mã hồ sơ & Thủ tục</th>
-                  <th class="py-3 px-3.5">Chủ sử dụng đất & Địa chỉ</th>
+                  <th class="py-3 px-3.5">Mã hồ sơ &amp; Thủ tục</th>
+                  <th class="py-3 px-3.5">Chủ sử dụng đất &amp; Địa chỉ</th>
                   <th class="py-3 px-3.5 text-center">Tờ</th>
                   <th class="py-3 px-3.5 text-center">Thửa</th>
                   <th class="py-3 px-3.5">Thời hạn trả KQ</th>
-                  <th class="py-3 px-3.5">Tiến độ & Phụ trách</th>
+                  <th class="py-3 px-3.5">Tiến độ &amp; Phụ trách</th>
                   <th class="py-3 px-3.5 finance-col">Tài chính</th>
                   <th class="py-3 px-3.5 text-right">Thao tác nhanh</th>
                 </tr>
@@ -232,7 +235,7 @@
       <section id="tab-completed" class="hidden space-y-4">
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
           <div>
-            <h2 class="text-sm font-extrabold text-slate-800">✅ Kho Hồ sơ Đã Hoàn thành & Trả kết quả (<span id="completed-tab-total">0</span>)</h2>
+            <h2 class="text-sm font-extrabold text-slate-800">✅ Kho Hồ sơ Đã Hoàn thành &amp; Trả kết quả (<span id="completed-tab-total">0</span>)</h2>
             <p class="text-slate-500 mt-0.5">Bấm vào từng dòng để xem lại toàn bộ chi phí, lịch sử xử lý và tệp đính kèm.</p>
           </div>
           <input id="completed-search-input" oninput="renderCompletedRecords()" type="text" placeholder="🔍 Tìm trong kho hồ sơ đã hoàn thành..." class="w-full sm:w-72 px-3 py-2 rounded-lg border border-slate-300" />
@@ -243,8 +246,8 @@
             <table class="w-full text-left border-collapse text-xs">
               <thead>
                 <tr class="bg-emerald-900 text-white uppercase text-[11px] tracking-wider">
-                  <th class="py-3 px-3.5">Mã hồ sơ & Thủ tục</th>
-                  <th class="py-3 px-3.5">Chủ sử dụng đất & Địa chỉ</th>
+                  <th class="py-3 px-3.5">Mã hồ sơ &amp; Thủ tục</th>
+                  <th class="py-3 px-3.5">Chủ sử dụng đất &amp; Địa chỉ</th>
                   <th class="py-3 px-3.5 text-center">Tờ</th>
                   <th class="py-3 px-3.5 text-center">Thửa</th>
                   <th class="py-3 px-3.5">Trạng thái</th>
@@ -279,7 +282,7 @@
                 <option value="ranhgioi">Biên bản xác định ranh giới, mốc giới thửa đất</option>
                 <option value="hopdong">Hợp đồng chuyển nhượng quyền sử dụng đất</option>
                 <option value="thuake">Văn bản thỏa thuận phân chia di sản thừa kế</option>
-                <option value="phieuhen">Phiếu tiếp nhận hồ sơ & Hẹn trả kết quả</option>
+                <option value="phieuhen">Phiếu tiếp nhận hồ sơ &amp; Hẹn trả kết quả</option>
               </select>
             </div>
           </div>
@@ -299,24 +302,29 @@
       </section>
 
       <!-- ========================================================= -->
-      <!-- TAB 3: CẤU HÌNH GOOGLE DRIVE & ĐỒNG BỘ ĐA THIẾT BỊ -->
+      <!-- TAB 3: CẤU HÌNH FIREBASE FIRESTORE & GOOGLE DRIVE -->
       <!-- ========================================================= -->
       <section id="tab-cloud" class="hidden space-y-4 text-xs">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <div class="lg:col-span-6 bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
             <div>
-              <h3 class="text-sm font-extrabold text-slate-800">☁️ Kết nối Google Drive & Đồng bộ Máy tính ↔ Điện thoại</h3>
-              <p class="text-slate-500 mt-0.5">Tự động tạo 4 thư mục con cho từng hồ sơ trên Drive và đồng bộ dữ liệu thời gian thực giữa các thiết bị.</p>
+              <h3 class="text-sm font-extrabold text-slate-800">🔥 Kết nối Firebase Firestore (Đồng bộ tức thì &lt; 1 giây)</h3>
+              <p class="text-slate-500 mt-0.5">Mỗi hồ sơ là 1 bản ghi độc lập, nhiều nhân viên cùng sửa trên máy tính và điện thoại không bao giờ bị ghi đè.</p>
             </div>
 
             <div class="space-y-3">
               <div>
-                <label class="block font-bold text-slate-700 mb-1">Link thư mục Google Drive gốc</label>
+                <label class="block font-bold text-slate-700 mb-1">Dán đoạn cấu hình Firebase (firebaseConfig JSON hoặc JS Object)</label>
+                <textarea id="cfg-firebase-json" rows="7" placeholder='{"apiKey": "AIzaSy...", "authDomain": "...", "projectId": "geotask-5068a", "appId": "..."}' class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-[11px] bg-slate-50"></textarea>
+              </div>
+
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Link thư mục Google Drive gốc (Lưu file scan / bản vẽ)</label>
                 <input id="cfg-drive-folder-url" type="text" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-[11px]" />
               </div>
 
               <div>
-                <label class="block font-bold text-slate-700 mb-1">URL Web App Google Apps Script (Đồng bộ 2 chiều)</label>
+                <label class="block font-bold text-slate-700 mb-1">URL Web App Google Apps Script (Chỉ dùng để tạo folder &amp; upload file Drive)</label>
                 <input id="cfg-gas-url" type="text" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-[11px]" />
               </div>
 
@@ -328,12 +336,12 @@
 
             <div class="flex flex-wrap gap-2 pt-2">
               <button onclick="saveCloudConfig()" class="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-lg cursor-pointer">
-                💾 Lưu cấu hình & Bật đồng bộ
+                💾 Lưu cấu hình &amp; Kết nối Firebase
               </button>
-              <button onclick="manualSyncNow(true)" class="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-lg cursor-pointer">
-                🔄 Đồng bộ ngay
+              <button onclick="pushAllLocalToFirebase()" class="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-lg cursor-pointer">
+                ⬆️ Đẩy dữ liệu máy này lên Firebase
               </button>
-              <button onclick="copyShareConfigLink()" class="px-3.5 py-2 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 font-semibold rounded-lg cursor-pointer">
+              <button onclick="copyShareConfigLink()" class="px-3.5 py-2 bg-sky-100 hover:bg-sky-200 text-sky-900 border border-sky-300 font-semibold rounded-lg cursor-pointer">
                 📲 Copy link mở nhanh trên Điện thoại
               </button>
             </div>
@@ -341,12 +349,12 @@
 
           <div class="lg:col-span-6 bg-slate-900 text-slate-100 p-5 rounded-xl shadow-sm space-y-3">
             <div class="flex items-center justify-between">
-              <h3 class="text-sm font-bold text-teal-400">Mã Google Apps Script (Code.gs)</h3>
+              <h3 class="text-sm font-bold text-teal-400">Mã Google Apps Script (Chỉ lưu file Google Drive)</h3>
               <button onclick="copyGasCode()" class="px-3 py-1.5 bg-teal-600 hover:bg-teal-500 text-white font-bold rounded-lg cursor-pointer">
                 📋 Sao chép mã
               </button>
             </div>
-            <p class="text-[11px] text-slate-400">Vào <b>script.google.com</b> → Tạo dự án mới → Dán mã bên dưới → <b>Triển khai (Deploy) → Ứng dụng web</b> (Ai cũng có quyền truy cập) rồi dán link vào ô bên trái.</p>
+            <p class="text-[11px] text-slate-400">Dữ liệu chữ và tiến độ đã nằm trên Firebase siêu nhanh. Apps Script này chỉ làm nhiệm vụ tạo 4 thư mục con và lưu file scan/CAD vào Google Drive.</p>
             <pre id="gas-code-box" class="bg-slate-950 p-3 rounded-lg text-[10px] font-mono text-emerald-300 overflow-x-auto max-h-72 leading-relaxed"></pre>
           </div>
         </div>
@@ -374,8 +382,8 @@
       <section id="tab-users" class="hidden space-y-4">
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between text-xs">
           <div>
-            <h3 class="text-sm font-extrabold text-slate-800">👥 Danh sách Cán bộ & Cộng tác viên</h3>
-            <p class="text-slate-500">Tài khoản Cộng tác viên (CTV) sẽ tự động ẩn thông tin doanh thu & chi phí nội bộ.</p>
+            <h3 class="text-sm font-extrabold text-slate-800">👥 Danh sách Cán bộ &amp; Cộng tác viên</h3>
+            <p class="text-slate-500">Tài khoản Cộng tác viên (CTV) sẽ tự động ẩn thông tin doanh thu &amp; chi phí nội bộ.</p>
           </div>
           <button onclick="openAddUserModal()" class="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-lg cursor-pointer">
             + Thêm tài khoản
@@ -387,9 +395,7 @@
     </main>
   </div>
 
-  <!-- ========================================================= -->
   <!-- MODAL: TẠO MỚI / CHỈNH SỬA HỒ SƠ -->
-  <!-- ========================================================= -->
   <div id="record-modal" onclick="if(event.target===this) closeRecordModal()" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full overflow-hidden my-auto text-xs">
       <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
@@ -532,12 +538,9 @@
     </div>
   </div>
 
-  <!-- ========================================================= -->
-  <!-- MODAL: CHI TIẾT HỒ SƠ (TIẾN ĐỘ, TÀI CHÍNH, DRIVE, GHI CHÚ) -->
-  <!-- ========================================================= -->
+  <!-- MODAL: CHI TIẾT HỒ SƠ -->
   <div id="detail-modal" onclick="if(event.target===this) closeDetailModal()" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl shadow-2xl max-w-5xl w-full overflow-hidden my-auto text-xs">
-      <!-- Header Modal -->
       <div class="px-4 sm:px-5 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-2">
           <span id="det-code" class="font-mono font-extrabold text-teal-400 text-sm">HS-0000</span>
@@ -548,9 +551,7 @@
         <button type="button" onclick="closeDetailModal()" class="px-3 py-1.5 bg-slate-800 hover:bg-rose-600 text-white rounded-lg font-bold cursor-pointer">✕ Đóng</button>
       </div>
 
-      <!-- Body Modal 2 cột -->
       <div class="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 max-h-[76vh] overflow-y-auto">
-        <!-- Cột trái: Thông tin thửa đất + Bước xử lý + Google Drive -->
         <div class="lg:col-span-6 space-y-4">
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2">
             <div class="grid grid-cols-2 gap-2">
@@ -559,7 +560,7 @@
                 <div id="det-owner" class="font-bold text-slate-900">---</div>
               </div>
               <div>
-                <span class="text-[10px] text-slate-500 uppercase">Liên hệ & CCCD</span>
+                <span class="text-[10px] text-slate-500 uppercase">Liên hệ &amp; CCCD</span>
                 <div id="det-phone" class="font-semibold text-slate-800 font-mono">---</div>
               </div>
             </div>
@@ -586,16 +587,14 @@
             </div>
           </div>
 
-          <!-- Tiến độ 5 bước -->
           <div class="border border-slate-200 rounded-xl p-3.5 space-y-2">
             <h4 class="font-bold text-slate-800">🚀 Cập nhật bước xử lý hồ sơ</h4>
             <div id="det-stage-buttons" class="grid grid-cols-1 gap-1.5"></div>
           </div>
 
-          <!-- Quản lý thư mục & file Google Drive -->
           <div class="border border-teal-200 bg-teal-50/40 rounded-xl p-3.5 space-y-2.5">
             <div class="flex items-center justify-between">
-              <h4 class="font-bold text-teal-950">📁 Cây thư mục & Giấy tờ trên Google Drive</h4>
+              <h4 class="font-bold text-teal-950">📁 Cây thư mục &amp; Giấy tờ trên Google Drive</h4>
               <a id="det-drive-open" href="#" target="_blank" class="px-2.5 py-1 bg-teal-700 hover:bg-teal-800 text-white rounded font-semibold text-[11px]">Mở Drive ↗</a>
             </div>
             <div id="det-drive-tree" class="bg-white p-2.5 rounded-lg border border-teal-200 font-mono text-[11px] space-y-0.5"></div>
@@ -619,7 +618,6 @@
           </div>
         </div>
 
-        <!-- Cột phải: Doanh thu & Chi phí + Ghi chú + Lịch sử -->
         <div class="lg:col-span-6 space-y-4">
           <div id="det-finance-section" class="border border-emerald-200 bg-emerald-50/40 rounded-xl p-3.5 space-y-2.5">
             <div class="flex items-center justify-between">
@@ -680,7 +678,6 @@
             <div id="det-expenses-list" class="max-h-36 overflow-y-auto space-y-1"></div>
           </div>
 
-          <!-- Ghi chú -->
           <div class="border border-slate-200 rounded-xl p-3.5 space-y-2.5">
             <h4 class="font-bold text-slate-800">📝 Ghi chú &amp; Trao đổi nội bộ (Bấm 📌 để ghim nổi bật hồ sơ)</h4>
             <div class="flex gap-1.5">
@@ -697,7 +694,6 @@
             <div id="det-notes-list" class="max-h-44 overflow-y-auto space-y-2 pt-1"></div>
           </div>
 
-          <!-- Lịch sử hồ sơ -->
           <div class="border border-slate-200 rounded-xl p-3.5 space-y-2">
             <h4 class="font-bold text-slate-800">🕒 Lịch sử hồ sơ (Audit Trail)</h4>
             <div id="det-history-list" class="max-h-44 overflow-y-auto space-y-2 border-l-2 border-slate-200 pl-3 ml-1.5"></div>
@@ -705,7 +701,6 @@
         </div>
       </div>
 
-      <!-- Footer Modal -->
       <div class="px-4 sm:px-5 py-3 bg-slate-100 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap gap-1.5">
           <button onclick="quickExtendDetail(2)" class="px-3 py-2 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-semibold rounded-lg cursor-pointer">+2 ngày</button>
@@ -725,9 +720,7 @@
     </div>
   </div>
 
-  <!-- ========================================================= -->
   <!-- MODAL: THÊM NHÂN SỰ / CTV -->
-  <!-- ========================================================= -->
   <div id="user-modal" onclick="if(event.target===this) this.classList.add('hidden')" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4 text-xs">
       <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">

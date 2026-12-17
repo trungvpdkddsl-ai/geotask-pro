@@ -1,26 +1,20 @@
 body {
-  font-family: 'Inter', sans-serif;
-  background-color: #f1f5f9;
-  color: #0f172a;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 .tab-active {
   background-color: #0f766e;
   color: #ffffff;
-  box-shadow: 0 2px 6px rgba(15, 118, 110, 0.25);
 }
 
-/* 3 MÀU CẢNH BÁO HẠN CHO THANH HỒ SƠ */
-/* 1. Xanh lá: Còn hạn (> 3 ngày) */
-.record-row-green {
-  background-color: #f0fdf4;
-  border-left: 4px solid #10b981;
+.record-row-red {
+  background-color: #fef2f2;
+  border-left: 4px solid #dc2626;
 }
-.record-row-green:hover {
-  background-color: #dcfce7;
+.record-row-red:hover {
+  background-color: #fee2e2;
 }
 
-/* 2. Vàng: Sắp đến hạn (<= 3 ngày) hoặc có ghi chú ghim nổi bật */
 .record-row-yellow {
   background-color: #fffbeb;
   border-left: 4px solid #f59e0b;
@@ -29,73 +23,56 @@ body {
   background-color: #fef3c7;
 }
 
-/* 3. Đỏ: Quá hạn trả kết quả */
-.record-row-red {
-  background-color: #fff1f2;
-  border-left: 4px solid #e11d48;
+.record-row-green {
+  background-color: #ffffff;
+  border-left: 4px solid #10b981;
 }
-.record-row-red:hover {
-  background-color: #ffe4e6;
+.record-row-green:hover {
+  background-color: #f0fdfa;
 }
 
-/* Thẻ lịch hạn */
-.record-card-green {
-  background-color: #f0fdf4 !important;
-  border: 1.5px solid #34d399 !important;
+.record-card-red {
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-left: 4px solid #dc2626;
 }
 .record-card-yellow {
-  background-color: #fffbeb !important;
-  border: 2px solid #f59e0b !important;
+  background-color: #fffbeb;
+  border: 1px solid #fde68a;
+  border-left: 4px solid #f59e0b;
 }
-.record-card-red {
-  background-color: #fff1f2 !important;
-  border: 2px solid #f43f5e !important;
+.record-card-green {
+  background-color: #ffffff;
+  border: 1px solid #a7f3d0;
+  border-left: 4px solid #10b981;
 }
 
-/* Khổ giấy in A4 cho trình soạn thảo biểu mẫu */
 .a4-paper {
   width: 210mm;
   min-height: 297mm;
-  padding: 20mm 15mm 20mm 25mm;
   margin: 0 auto;
+  padding: 20mm 20mm 20mm 30mm;
   background: #ffffff;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-  font-family: "Times New Roman", Times, serif;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
+  font-family: 'Times New Roman', serif;
   font-size: 13pt;
   line-height: 1.5;
-  color: #000;
+  color: #000000;
+  outline: none;
 }
 
 @media print {
   body * {
     visibility: hidden;
   }
-  #a4-editor-area,
-  #a4-editor-area * {
+  #a4-editor-area, #a4-editor-area * {
     visibility: visible;
   }
   #a4-editor-area {
     position: absolute;
     left: 0;
     top: 0;
-    width: 100%;
     box-shadow: none;
     margin: 0;
-    padding: 0;
   }
-}
-
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: #f1f5f9;
-}
-::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 3px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
 }
