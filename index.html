@@ -26,14 +26,31 @@
         <p class="text-xs text-slate-500">Quản lý Hồ sơ Đo đạc, Địa chính — Firebase Realtime &amp; Drive</p>
       </div>
 
+      <!-- Chuyển tab Đăng nhập / Đăng ký -->
+      <div class="grid grid-cols-2 p-1 bg-slate-100 rounded-xl text-xs font-bold">
+        <button id="auth-tab-login" type="button" onclick="switchAuthTab('login')" class="py-2 rounded-lg bg-white text-teal-800 shadow-sm cursor-pointer transition">Đăng nhập</button>
+        <button id="auth-tab-register" type="button" onclick="switchAuthTab('register')" class="py-2 rounded-lg text-slate-500 hover:text-slate-700 cursor-pointer transition">Đăng ký tài khoản</button>
+      </div>
+
+      <!-- FORM ĐĂNG NHẬP -->
       <form id="login-form" class="space-y-4 text-xs">
         <div>
           <label class="block font-semibold text-slate-700 mb-1">Tên đăng nhập</label>
-          <input id="login-username" type="text" required placeholder="Nhập tên đăng nhập (VD: trung)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-teal-600" />
+          <input id="login-username" type="text" required placeholder="Nhập tên đăng nhập" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-teal-600" />
         </div>
         <div>
           <label class="block font-semibold text-slate-700 mb-1">Mật khẩu</label>
-          <input id="login-password" type="password" required placeholder="••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-teal-600" />
+          <div class="relative">
+            <input id="login-password" type="password" required placeholder="••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-teal-600 pr-10" />
+            <button type="button" onclick="togglePasswordVisibility('login-password', this)" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-700 cursor-pointer">👁️</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between text-[11px]">
+          <label class="flex items-center gap-1.5 text-slate-600 cursor-pointer">
+            <input id="login-remember" type="checkbox" checked class="rounded border-slate-300 text-teal-700" />
+            <span>Ghi nhớ đăng nhập</span>
+          </label>
+          <button type="button" onclick="alert('Vui lòng liên hệ Quản lý hệ thống (Admin) để cấp lại mật khẩu!')" class="text-teal-700 hover:underline font-semibold cursor-pointer">Quên mật khẩu?</button>
         </div>
         <div id="login-error" class="hidden text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 font-medium"></div>
         <button type="submit" class="w-full py-2.5 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-xl shadow-md transition cursor-pointer">
@@ -41,10 +58,46 @@
         </button>
       </form>
 
-      <div class="pt-3 border-t border-slate-100">
-        <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Đăng nhập nhanh (Demo / Nội bộ)</div>
-        <div id="quick-login-buttons" class="grid grid-cols-2 gap-2"></div>
-      </div>
+      <!-- FORM ĐĂNG KÝ TÀI KHOẢN -->
+      <form id="register-form" class="hidden space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Họ và tên đầy đủ *</label>
+          <input id="reg-fullname" type="text" required placeholder="VD: Nguyễn Văn B" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-teal-600" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Tên đăng nhập *</label>
+            <input id="reg-username" type="text" required placeholder="vanb" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-teal-600" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Số điện thoại</label>
+            <input id="reg-phone" type="text" placeholder="0987..." class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-teal-600 font-mono" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Vai trò đăng ký</label>
+          <select id="reg-role" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white focus:outline-none focus:border-teal-600">
+            <option value="noi_nghiep">Cán bộ Nội nghiệp</option>
+            <option value="ngoai_nghiep">Cán bộ Ngoại nghiệp</option>
+            <option value="ctv">Cộng tác viên (CTV)</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Mật khẩu *</label>
+            <input id="reg-password" type="password" required minlength="6" placeholder="Ít nhất 6 ký tự" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-teal-600" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Nhập lại mật khẩu *</label>
+            <input id="reg-password-confirm" type="password" required minlength="6" placeholder="••••••" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-teal-600" />
+          </div>
+        </div>
+        <div id="register-error" class="hidden text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 font-medium"></div>
+        <div id="register-success" class="hidden text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 font-medium"></div>
+        <button type="submit" class="w-full py-2.5 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-xl shadow-md transition cursor-pointer">
+          Tạo tài khoản mới
+        </button>
+      </form>
     </div>
   </div>
 
@@ -94,6 +147,9 @@
 
         <!-- NÚT HÀNH ĐỘNG NHANH HEADER -->
         <div class="flex items-center gap-2 text-xs">
+          <button onclick="openMyProfileModal()" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg font-semibold cursor-pointer">
+            👤 Tài khoản
+          </button>
           <a id="top-drive-link" href="https://drive.google.com/drive/folders/13o40Ox6mcWQuzK3YCjXRhgwL6eCb2Y-S" target="_blank" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-teal-300 border border-slate-700 rounded-lg font-semibold">
             📁 Kho Drive
           </a>
@@ -380,14 +436,17 @@
       <!-- TAB 5: QUẢN LÝ TÀI KHOẢN NHÂN SỰ & CTV -->
       <!-- ========================================================= -->
       <section id="tab-users" class="hidden space-y-4">
-        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between text-xs">
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
           <div>
-            <h3 class="text-sm font-extrabold text-slate-800">👥 Danh sách Cán bộ &amp; Cộng tác viên</h3>
-            <p class="text-slate-500">Tài khoản Cộng tác viên (CTV) sẽ tự động ẩn thông tin doanh thu &amp; chi phí nội bộ.</p>
+            <h3 class="text-sm font-extrabold text-slate-800">👥 Quản lý Tài khoản Cán bộ &amp; Cộng tác viên</h3>
+            <p class="text-slate-500">Sửa thông tin, đổi mật khẩu, khóa/mở khóa hoặc xóa tài khoản. Tài khoản CTV sẽ tự động ẩn doanh thu &amp; chi phí nội bộ.</p>
           </div>
-          <button onclick="openAddUserModal()" class="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-lg cursor-pointer">
-            + Thêm tài khoản
-          </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="users-search-input" oninput="renderUsersList()" type="text" placeholder="🔍 Tìm tên, @username, SĐT..." class="px-3 py-2 rounded-lg border border-slate-300 bg-white w-56" />
+            <button onclick="openAddUserModal()" class="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-lg cursor-pointer">
+              + Thêm tài khoản
+            </button>
+          </div>
         </div>
         <div id="view-users-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
       </section>
@@ -754,6 +813,108 @@
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="document.getElementById('user-modal').classList.add('hidden')" class="px-3.5 py-2 bg-slate-100 rounded-lg font-semibold cursor-pointer">Đóng</button>
           <button type="submit" class="px-4 py-2 bg-teal-700 text-white rounded-lg font-bold cursor-pointer">Tạo tài khoản</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CHỈNH SỬA TÀI KHOẢN NHÂN SỰ (ADMIN) -->
+  <div id="edit-user-modal" onclick="if(event.target===this) this.classList.add('hidden')" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4 text-xs">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+        <h3 class="text-sm font-bold text-slate-800">✏️ Chỉnh sửa thông tin &amp; Mật khẩu tài khoản</h3>
+        <button type="button" onclick="document.getElementById('edit-user-modal').classList.add('hidden')" class="px-2.5 py-1 bg-slate-100 hover:bg-rose-600 hover:text-white rounded-lg font-bold cursor-pointer">✕ Đóng</button>
+      </div>
+      <form id="edit-user-form" class="space-y-3">
+        <input type="hidden" id="edit-usr-username" />
+        <div class="bg-slate-50 px-3 py-2 rounded-lg border border-slate-200 flex items-center justify-between">
+          <span class="text-slate-500">Tên đăng nhập:</span>
+          <span id="edit-usr-username-label" class="font-mono font-bold text-teal-800">@username</span>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Họ và tên *</label>
+          <input id="edit-usr-fullname" type="text" required class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Số điện thoại</label>
+            <input id="edit-usr-phone" type="text" placeholder="0987..." class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Mật khẩu mới *</label>
+            <input id="edit-usr-password" type="text" required minlength="6" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Vai trò phân quyền</label>
+            <select id="edit-usr-role" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white">
+              <option value="noi_nghiep">Cán bộ Nội nghiệp</option>
+              <option value="ngoai_nghiep">Cán bộ Ngoại nghiệp</option>
+              <option value="ctv">Cộng tác viên (CTV)</option>
+              <option value="admin">Quản lý hệ thống</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Trạng thái tài khoản</label>
+            <select id="edit-usr-status" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white">
+              <option value="active">🟢 Đang hoạt động</option>
+              <option value="locked">🔒 Đã khóa đăng nhập</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="document.getElementById('edit-user-modal').classList.add('hidden')" class="px-3.5 py-2 bg-slate-100 rounded-lg font-semibold cursor-pointer">Hủy</button>
+          <button type="submit" class="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white rounded-lg font-bold cursor-pointer">💾 Lưu thay đổi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: HỒ SƠ CÁ NHÂN & ĐỔI MẬT KHẨU -->
+  <div id="my-profile-modal" onclick="if(event.target===this) this.classList.add('hidden')" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4 text-xs">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+        <h3 class="text-sm font-bold text-slate-800">👤 Hồ sơ cá nhân &amp; Đổi mật khẩu</h3>
+        <button type="button" onclick="document.getElementById('my-profile-modal').classList.add('hidden')" class="px-2.5 py-1 bg-slate-100 hover:bg-rose-600 hover:text-white rounded-lg font-bold cursor-pointer">✕ Đóng</button>
+      </div>
+      <form id="my-profile-form" class="space-y-3">
+        <div class="bg-teal-50/70 p-3 rounded-xl border border-teal-200 flex items-center gap-3">
+          <div id="my-prof-avatar" class="w-10 h-10 rounded-full bg-teal-700 text-white font-extrabold flex items-center justify-center text-sm shrink-0">GT</div>
+          <div>
+            <div id="my-prof-name-display" class="font-bold text-slate-900 text-sm">---</div>
+            <div id="my-prof-meta" class="text-[11px] text-teal-800 font-mono">---</div>
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Họ và tên hiển thị *</label>
+          <input id="my-prof-fullname" type="text" required class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Số điện thoại liên hệ</label>
+          <input id="my-prof-phone" type="text" placeholder="0987..." class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono" />
+        </div>
+        <div class="border-t border-slate-200 pt-3 space-y-2.5">
+          <div class="font-bold text-slate-700">Đổi mật khẩu (để trống nếu không đổi)</div>
+          <div>
+            <label class="block text-slate-600 mb-1">Mật khẩu hiện tại</label>
+            <input id="my-prof-old-pass" type="password" placeholder="Nhập mật khẩu cũ" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-slate-600 mb-1">Mật khẩu mới</label>
+              <input id="my-prof-new-pass" type="password" minlength="6" placeholder="Ít nhất 6 ký tự" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+            </div>
+            <div>
+              <label class="block text-slate-600 mb-1">Xác nhận MK mới</label>
+              <input id="my-prof-confirm-pass" type="password" minlength="6" placeholder="Nhập lại MK mới" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+            </div>
+          </div>
+        </div>
+        <div id="my-prof-error" class="hidden text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 font-medium"></div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="document.getElementById('my-profile-modal').classList.add('hidden')" class="px-3.5 py-2 bg-slate-100 rounded-lg font-semibold cursor-pointer">Đóng</button>
+          <button type="submit" class="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white rounded-lg font-bold cursor-pointer">💾 Lưu hồ sơ</button>
         </div>
       </form>
     </div>

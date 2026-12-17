@@ -326,23 +326,38 @@ function manualSyncNow(verbose) {
   }
 }
 
-function renderQuickLoginButtons() {
-  const box = document.getElementById('quick-login-buttons');
-  if (!box) return;
-  box.innerHTML = state.users.slice(0, 6).map(u => `
-    <button type="button" onclick="quickLogin('${u.username}')" class="px-2.5 py-2 bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-400 rounded-lg text-left transition cursor-pointer">
-      <div class="font-bold text-slate-800 text-[11px] truncate">${u.fullName}</div>
-      <div class="text-[10px] text-slate-500">${ROLE_LABELS[u.role] || u.role}</div>
-    </button>
-  `).join('');
+function switchAuthTab(tab) {
+  const isLogin = tab === 'login';
+  document.getElementById('login-form').classList.toggle('hidden', !isLogin);
+  document.getElementById('register-form').classList.toggle('hidden', isLogin);
+  document.getElementById('auth-tab-login').className = isLogin
+    ? 'py-2 rounded-lg bg-white text-teal-800 shadow-sm cursor-pointer transition'
+    : 'py-2 rounded-lg text-slate-500 hover:text-slate-700 cursor-pointer transition';
+  document.getElementById('auth-tab-register').className = !isLogin
+    ? 'py-2 rounded-lg bg-white text-teal-800 shadow-sm cursor-pointer transition'
+    : 'py-2 rounded-lg text-slate-500 hover:text-slate-700 cursor-pointer transition';
+  const err1 = document.getElementById('login-error');
+  const err2 = document.getElementById('register-error');
+  const ok2 = document.getElementById('register-success');
+  if (err1) err1.classList.add('hidden');
+  if (err2) err2.classList.add('hidden');
+  if (ok2) ok2.classList.add('hidden');
 }
 
-function quickLogin(username) {
-  const u = state.users.find(x => x.username === username);
-  if (!u) return;
-  state.currentUser = u;
-  localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify({ username: u.username }));
-  enterApp();
+function togglePasswordVisibility(inputId, btn) {
+  const el = document.getElementById(inputId);
+  if (!el) return;
+  if (el.type === 'password') {
+    el.type = 'text';
+    btn.textContent = '🙈';
+  } else {
+    el.type = 'password';
+    btn.textContent = '👁️';
+  }
+}
+
+function renderQuickLoginButtons() {
+  // Đã gỡ bỏ chức năng đăng nhập nhanh
 }
 
 function logout() {
@@ -1208,22 +1223,179 @@ function clearSystemLogs() {
 function renderUsersList() {
   const el = document.getElementById('view-users-container');
   if (!el) return;
-  el.innerHTML = state.users.map(u => {
+  const searchEl = document.getElementById('users-search-input');
+  const q = (searchEl ? searchEl.value : '').toLowerCase().trim();
+  const isAdmin = state.currentUser && state.currentUser.role === 'admin';
+
+  const filtered = state.users.filter(u => {
+    if (!q) return true;
+    return `${u.fullName} ${u.username} ${u.phone || ''} ${ROLE_LABELS[u.role] || ''}`.toLowerCase().includes(q);
+  });
+
+  if (filtered.length === 0) {
+    el.innerHTML = '<div class="col-span-full bg-white p-8 rounded-xl border border-slate-200 text-center text-slate-400 text-xs">Không tìm thấy tài khoản nào phù hợp.</div>';
+    return;
+  }
+
+  el.innerHTML = filtered.map(u => {
     const isSelf = state.currentUser && state.currentUser.username === u.username;
     const isDefaultAdmin = u.username === 'trung';
-    const canDelete = state.currentUser && state.currentUser.role === 'admin' && !isSelf && !isDefaultAdmin;
+    const isLocked = u.status === 'locked';
+    const canDelete = isAdmin && !isSelf && !isDefaultAdmin;
+    const canToggleLock = isAdmin && !isSelf && !isDefaultAdmin;
+    const assignedCount = state.records.filter(r => r.assignee === u.username && !isRecordCompleted(r)).length;
+    const initials = (u.fullName || 'U').split(' ').slice(-2).map(w => w[0]).join('').toUpperCase();
+
     return `
-      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-start justify-between gap-2 text-xs">
-        <div class="space-y-1 min-w-0">
-          <div class="font-bold text-slate-900 text-sm truncate">${u.fullName}</div>
-          <div class="font-mono text-teal-700">@${u.username} • Mật khẩu: ${u.password}</div>
-          <div class="text-slate-500">${ROLE_LABELS[u.role] || u.role}</div>
+      <div class="bg-white p-4 rounded-xl border ${isLocked ? 'border-rose-200 bg-rose-50/30' : 'border-slate-200'} shadow-sm space-y-3 text-xs">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-full ${isLocked ? 'bg-slate-400' : 'bg-teal-700'} text-white font-bold flex items-center justify-center text-xs shrink-0">${initials}</div>
+            <div class="min-w-0">
+              <div class="font-bold text-slate-900 text-sm truncate">${u.fullName}</div>
+              <div class="font-mono text-teal-700 text-[11px]">@${u.username} ${u.phone ? `• ${u.phone}` : ''}</div>
+            </div>
+          </div>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${isLocked ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
+            ${isLocked ? '🔒 Đã khóa' : '🟢 Hoạt động'}
+          </span>
         </div>
-        ${canDelete ? `<button type="button" onclick="deleteUser('${u.username}')" title="Xóa tài khoản @${u.username}" class="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 rounded-lg font-semibold text-[11px] shrink-0 transition cursor-pointer">🗑️ Xóa</button>` : ''}
+
+        <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-100 space-y-1 text-[11px]">
+          <div class="flex justify-between"><span class="text-slate-500">Vai trò:</span><b class="text-slate-800">${ROLE_LABELS[u.role] || u.role}</b></div>
+          <div class="flex justify-between"><span class="text-slate-500">Mật khẩu:</span><span class="font-mono font-semibold text-slate-700">${isAdmin ? u.password : '••••••'}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">HS đang phụ trách:</span><b class="text-teal-700">${assignedCount} hồ sơ</b></div>
+          ${u.lastLogin ? `<div class="flex justify-between"><span class="text-slate-500">Đăng nhập gần nhất:</span><span class="text-slate-600 font-mono text-[10px]">${u.lastLogin}</span></div>` : ''}
+        </div>
+
+        ${isAdmin ? `
+        <div class="flex flex-wrap items-center gap-1.5 pt-1">
+          <button type="button" onclick="openEditUserModal('${u.username}')" class="flex-1 px-2.5 py-1.5 bg-teal-50 hover:bg-teal-700 text-teal-800 hover:text-white border border-teal-200 rounded-lg font-semibold text-[11px] transition cursor-pointer">✏️ Sửa / Đổi MK</button>
+          ${canToggleLock ? `<button type="button" onclick="toggleLockUser('${u.username}')" class="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-500 text-amber-800 hover:text-white border border-amber-200 rounded-lg font-semibold text-[11px] transition cursor-pointer" title="${isLocked ? 'Mở khóa tài khoản' : 'Khóa đăng nhập'}">${isLocked ? '🔓 Mở' : '🔒 Khóa'}</button>` : ''}
+          ${canDelete ? `<button type="button" onclick="deleteUser('${u.username}')" class="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 rounded-lg font-semibold text-[11px] transition cursor-pointer">🗑️</button>` : ''}
+        </div>` : ''}
       </div>
     `;
   }).join('');
 }
+
+function openEditUserModal(username) {
+  const u = state.users.find(x => x.username === username);
+  if (!u) return;
+  document.getElementById('edit-usr-username').value = u.username;
+  document.getElementById('edit-usr-username-label').textContent = '@' + u.username;
+  document.getElementById('edit-usr-fullname').value = u.fullName || '';
+  document.getElementById('edit-usr-phone').value = u.phone || '';
+  document.getElementById('edit-usr-password').value = u.password || '';
+  document.getElementById('edit-usr-role').value = u.role || 'noi_nghiep';
+  document.getElementById('edit-usr-status').value = u.status || 'active';
+  document.getElementById('edit-user-modal').classList.remove('hidden');
+}
+
+document.getElementById('edit-user-form').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  const username = document.getElementById('edit-usr-username').value;
+  const u = state.users.find(x => x.username === username);
+  if (!u) return;
+  u.fullName = document.getElementById('edit-usr-fullname').value.trim();
+  u.phone = document.getElementById('edit-usr-phone').value.trim();
+  u.password = document.getElementById('edit-usr-password').value.trim();
+  u.role = document.getElementById('edit-usr-role').value;
+  u.status = document.getElementById('edit-usr-status').value;
+
+  if (state.currentUser && state.currentUser.username === u.username) {
+    state.currentUser = u;
+    document.getElementById('current-user-name').textContent = u.fullName;
+    document.getElementById('current-user-role').textContent = ROLE_LABELS[u.role] || u.role;
+  }
+
+  saveLocalCache();
+  if (db) {
+    await db.collection('geotask_users').doc(u.username).set(u);
+  }
+  addSystemLog(`Cập nhật thông tin & mật khẩu tài khoản: ${u.fullName} (@${u.username})`);
+  document.getElementById('edit-user-modal').classList.add('hidden');
+  populateSelectOptions();
+  renderUsersList();
+  renderRecords();
+  showToast(`Đã lưu thay đổi cho tài khoản @${u.username}!`);
+});
+
+async function toggleLockUser(username) {
+  const u = state.users.find(x => x.username === username);
+  if (!u) return;
+  u.status = u.status === 'locked' ? 'active' : 'locked';
+  saveLocalCache();
+  if (db) {
+    await db.collection('geotask_users').doc(u.username).set(u);
+  }
+  addSystemLog(`${u.status === 'locked' ? 'Khóa' : 'Mở khóa'} tài khoản: ${u.fullName} (@${u.username})`);
+  renderUsersList();
+  showToast(`Đã ${u.status === 'locked' ? 'khóa' : 'mở khóa'} tài khoản @${u.username}.`);
+}
+
+function openMyProfileModal() {
+  if (!state.currentUser) return;
+  const u = state.currentUser;
+  const initials = (u.fullName || 'U').split(' ').slice(-2).map(w => w[0]).join('').toUpperCase();
+  document.getElementById('my-prof-avatar').textContent = initials;
+  document.getElementById('my-prof-name-display').textContent = u.fullName;
+  document.getElementById('my-prof-meta').textContent = `@${u.username} • ${ROLE_LABELS[u.role] || u.role}`;
+  document.getElementById('my-prof-fullname').value = u.fullName || '';
+  document.getElementById('my-prof-phone').value = u.phone || '';
+  document.getElementById('my-prof-old-pass').value = '';
+  document.getElementById('my-prof-new-pass').value = '';
+  document.getElementById('my-prof-confirm-pass').value = '';
+  document.getElementById('my-prof-error').classList.add('hidden');
+  document.getElementById('my-profile-modal').classList.remove('hidden');
+}
+
+document.getElementById('my-profile-form').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  if (!state.currentUser) return;
+  const u = state.users.find(x => x.username === state.currentUser.username);
+  if (!u) return;
+  const errEl = document.getElementById('my-prof-error');
+  errEl.classList.add('hidden');
+
+  const oldPass = document.getElementById('my-prof-old-pass').value;
+  const newPass = document.getElementById('my-prof-new-pass').value;
+  const confirmPass = document.getElementById('my-prof-confirm-pass').value;
+
+  if (newPass || oldPass || confirmPass) {
+    if (oldPass !== u.password) {
+      errEl.textContent = 'Mật khẩu hiện tại không đúng!';
+      errEl.classList.remove('hidden');
+      return;
+    }
+    if (newPass.length < 6) {
+      errEl.textContent = 'Mật khẩu mới phải có ít nhất 6 ký tự!';
+      errEl.classList.remove('hidden');
+      return;
+    }
+    if (newPass !== confirmPass) {
+      errEl.textContent = 'Xác nhận mật khẩu mới không khớp!';
+      errEl.classList.remove('hidden');
+      return;
+    }
+    u.password = newPass;
+  }
+
+  u.fullName = document.getElementById('my-prof-fullname').value.trim();
+  u.phone = document.getElementById('my-prof-phone').value.trim();
+  state.currentUser = u;
+  document.getElementById('current-user-name').textContent = u.fullName;
+
+  saveLocalCache();
+  if (db) {
+    await db.collection('geotask_users').doc(u.username).set(u);
+  }
+  addSystemLog(`Người dùng ${u.fullName} (@${u.username}) tự cập nhật hồ sơ cá nhân.`);
+  document.getElementById('my-profile-modal').classList.add('hidden');
+  populateSelectOptions();
+  renderUsersList();
+  showToast('Đã cập nhật hồ sơ cá nhân & mật khẩu!');
+});
 
 async function deleteUser(username) {
   if (!state.currentUser || state.currentUser.role !== 'admin') {
@@ -1276,10 +1448,11 @@ document.getElementById('user-form').addEventListener('submit', async function (
   showToast(`Đã tạo tài khoản @${u.username}`);
 });
 
-document.getElementById('login-form').addEventListener('submit', function (e) {
+document.getElementById('login-form').addEventListener('submit', async function (e) {
   e.preventDefault();
   const uName = document.getElementById('login-username').value.trim().toLowerCase();
   const pass = document.getElementById('login-password').value;
+  const remember = document.getElementById('login-remember') ? document.getElementById('login-remember').checked : true;
   const user = state.users.find(u => u.username === uName && u.password === pass);
   const errEl = document.getElementById('login-error');
   if (!user) {
@@ -1287,10 +1460,85 @@ document.getElementById('login-form').addEventListener('submit', function (e) {
     errEl.classList.remove('hidden');
     return;
   }
+  if (user.status === 'locked') {
+    errEl.textContent = 'Tài khoản này đang bị tạm khóa. Vui lòng liên hệ Quản lý hệ thống!';
+    errEl.classList.remove('hidden');
+    return;
+  }
   errEl.classList.add('hidden');
+  user.lastLogin = nowTimeStr();
+  saveLocalCache();
+  if (db) {
+    db.collection('geotask_users').doc(user.username).set(user).catch(() => {});
+  }
   state.currentUser = user;
-  localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify({ username: user.username }));
+  if (remember) {
+    localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify({ username: user.username }));
+  } else {
+    localStorage.removeItem(STORAGE_KEYS.SESSION);
+  }
   enterApp();
+});
+
+document.getElementById('register-form').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  const errEl = document.getElementById('register-error');
+  const okEl = document.getElementById('register-success');
+  errEl.classList.add('hidden');
+  okEl.classList.add('hidden');
+
+  const fullName = document.getElementById('reg-fullname').value.trim();
+  const username = document.getElementById('reg-username').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+  const phone = document.getElementById('reg-phone').value.trim();
+  const role = document.getElementById('reg-role').value;
+  const password = document.getElementById('reg-password').value;
+  const confirmPass = document.getElementById('reg-password-confirm').value;
+
+  if (!username || username.length < 3) {
+    errEl.textContent = 'Tên đăng nhập tối thiểu 3 ký tự (chữ thường, số, dấu gạch dưới).';
+    errEl.classList.remove('hidden');
+    return;
+  }
+  if (state.users.some(u => u.username === username)) {
+    errEl.textContent = `Tên đăng nhập @${username} đã tồn tại, vui lòng chọn tên khác!`;
+    errEl.classList.remove('hidden');
+    return;
+  }
+  if (password.length < 6) {
+    errEl.textContent = 'Mật khẩu phải có ít nhất 6 ký tự!';
+    errEl.classList.remove('hidden');
+    return;
+  }
+  if (password !== confirmPass) {
+    errEl.textContent = 'Xác nhận mật khẩu không khớp!';
+    errEl.classList.remove('hidden');
+    return;
+  }
+
+  const newUser = {
+    username,
+    password,
+    fullName,
+    phone,
+    role,
+    status: 'active',
+    lastLogin: nowTimeStr()
+  };
+
+  state.users.push(newUser);
+  saveLocalCache();
+  if (db) {
+    await db.collection('geotask_users').doc(newUser.username).set(newUser);
+  }
+  addSystemLog(`Đăng ký tài khoản mới: ${newUser.fullName} (@${newUser.username})`);
+  document.getElementById('register-form').reset();
+  okEl.textContent = `Đăng ký thành công @${username}! Đang chuyển vào hệ thống...`;
+  okEl.classList.remove('hidden');
+  setTimeout(() => {
+    state.currentUser = newUser;
+    localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify({ username: newUser.username }));
+    enterApp();
+  }, 800);
 });
 
 // KHỞI ĐỘNG
