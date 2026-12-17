@@ -383,6 +383,11 @@
                 <label class="block font-bold text-slate-700 mb-1">URL Web App Google Apps Script (Chỉ dùng để tạo folder &amp; upload file Drive)</label>
                 <input id="cfg-gas-url" type="text" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-[11px]" />
               </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">🤖 Gemini API Key (Không cần nhập ở đây — đã bảo mật trong Apps Script)</label>
+              <input id="cfg-gemini-key" type="password" placeholder="AIzaSy... (Lấy miễn phí tại Google AI Studio)" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-xs" />
+              <div class="text-[10px] text-slate-500 mt-0.5">Khóa được lưu cục bộ trên trình duyệt để gọi Gemini Vision đọc ảnh tiếng Việt có dấu chuẩn xác.</div>
+            </div>
 
               <div>
                 <label class="block font-bold text-slate-700 mb-1">Link nhóm Zalo hoặc Webhook cảnh báo hạn (tùy chọn)</label>
@@ -670,7 +675,7 @@
               </div>
               <div class="flex gap-2">
                 <input id="det-file-input" type="file" multiple class="text-[11px] flex-1 bg-white p-1 rounded border border-slate-300" />
-                <button type="button" onclick="uploadFilesToDrive()" class="px-3 py-1.5 bg-teal-700 hover:bg-teal-800 text-white font-semibold rounded-lg text-[11px] cursor-pointer">Tải lên</button>
+                <button type="button" onclick="uploadFilesToDrive()" class="px-3 py-1.5 bg-teal-700 hover:bg-teal-800 text-white font-semibold rounded-lg text-[11px] cursor-pointer">Tải lên</button> <button type="button" onclick="scanOcrFromDetail()" class="px-2.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-bold cursor-pointer shrink-0" title="Dùng AI quét thông tin từ ảnh đang chọn">🤖 Quét OCR</button>
               </div>
               <div id="det-uploaded-files" class="mt-2 space-y-1 max-h-36 overflow-y-auto"></div>
             </div>
@@ -917,6 +922,91 @@
           <button type="submit" class="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white rounded-lg font-bold cursor-pointer">💾 Lưu hồ sơ</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CHUYỂN BƯỚC & CHỌN NGƯỜI THỰC HIỆN -->
+  <div id="stage-assign-modal" onclick="if(event.target===this) this.classList.add('hidden')" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4 text-xs">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+        <h3 class="text-sm font-bold text-slate-800">🚀 Chuyển bước xử lý &amp; Giao người thực hiện</h3>
+        <button type="button" onclick="document.getElementById('stage-assign-modal').classList.add('hidden')" class="px-2.5 py-1 bg-slate-100 hover:bg-rose-600 hover:text-white rounded-lg font-bold cursor-pointer">✕ Đóng</button>
+      </div>
+      <form id="stage-assign-form" class="space-y-3">
+        <input type="hidden" id="sa-target-stage" />
+        <div class="bg-teal-50/70 p-3 rounded-xl border border-teal-200 space-y-1">
+          <div class="text-[10px] font-semibold text-teal-700 uppercase">Chuyển sang bước</div>
+          <div id="sa-stage-label" class="font-bold text-teal-950 text-xs">---</div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Chọn người thực hiện bước này *</label>
+          <select id="sa-assignee" required class="w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-white font-semibold"></select>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Ghi chú bàn giao (tùy chọn)</label>
+          <textarea id="sa-note" rows="2" placeholder="VD: Đã đo xong ngoại nghiệp, nhờ bạn biên tập bản đồ..." class="w-full px-3 py-2 rounded-lg border border-slate-300"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="document.getElementById('stage-assign-modal').classList.add('hidden')" class="px-3.5 py-2 bg-slate-100 rounded-lg font-semibold cursor-pointer">Hủy</button>
+          <button type="submit" class="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white rounded-lg font-bold cursor-pointer">✓ Xác nhận chuyển &amp; giao</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: KẾT QUẢ QUÉT OCR AI (SỔ ĐỎ / CCCD) -->
+  <div id="ocr-result-modal" onclick="if(event.target===this) this.classList.add('hidden')" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-5 space-y-4 text-xs">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+        <h3 class="text-sm font-bold text-indigo-900">🤖 Kết quả Quét OCR Giấy tờ (Sổ đỏ / CCCD)</h3>
+        <button type="button" onclick="document.getElementById('ocr-result-modal').classList.add('hidden')" class="px-2.5 py-1 bg-slate-100 hover:bg-rose-600 hover:text-white rounded-lg font-bold cursor-pointer">✕ Đóng</button>
+      </div>
+      <div id="ocr-loading-box" class="hidden py-6 text-center space-y-2">
+        <div class="inline-block w-7 h-7 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
+        <div class="font-bold text-indigo-800">Đang dùng Gemini Vision đọc ảnh tiếng Việt...</div>
+        <div class="text-[11px] text-slate-500">Vui lòng đợi 3–8 giây tùy độ nét của ảnh.</div>
+      </div>
+      <div id="ocr-fields-box" class="space-y-2.5">
+        <div class="bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-2 text-[11px] text-indigo-900">
+          Loại giấy tờ nhận diện: <b id="ocr-doc-type">---</b>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-slate-600 font-semibold mb-0.5">Họ tên / Chủ sử dụng đất</label>
+            <input id="ocr-res-owner" type="text" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300" />
+          </div>
+          <div>
+            <label class="block text-slate-600 font-semibold mb-0.5">Số CCCD / CMND</label>
+            <input id="ocr-res-cccd" type="text" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-slate-600 font-semibold mb-0.5">Địa chỉ thửa đất / Thường trú</label>
+          <input id="ocr-res-address" type="text" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-slate-600 font-semibold mb-0.5">Tờ bản đồ</label>
+            <input id="ocr-res-sheet" type="text" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono" />
+          </div>
+          <div>
+            <label class="block text-slate-600 font-semibold mb-0.5">Số thửa</label>
+            <input id="ocr-res-parcel" type="text" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono" />
+          </div>
+          <div>
+            <label class="block text-slate-600 font-semibold mb-0.5">Diện tích (m²)</label>
+            <input id="ocr-res-area" type="text" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-slate-600 font-semibold mb-0.5">Ghi chú trích xuất thêm (Số phát hành GCN, ngày cấp...)</label>
+          <textarea id="ocr-res-note" rows="2" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="document.getElementById('ocr-result-modal').classList.add('hidden')" class="px-3.5 py-2 bg-slate-100 rounded-lg font-semibold cursor-pointer">Hủy</button>
+          <button type="button" onclick="applyOcrResult()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold cursor-pointer">✓ Áp dụng vào hồ sơ</button>
+        </div>
+      </div>
     </div>
   </div>
 

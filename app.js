@@ -5,7 +5,8 @@ let state = {
   config: {
     firebaseConfig: DEFAULT_FIREBASE_CONFIG,
     driveFolderUrl: DEFAULT_DRIVE_FOLDER_URL,
-    gasUrl: '',
+    gasUrl: (typeof DEFAULT_GAS_URL !== 'undefined' ? DEFAULT_GAS_URL : ''),
+    geminiApiKey: (typeof DEFAULT_GEMINI_API_KEY !== 'undefined' ? DEFAULT_GEMINI_API_KEY : ''),
     zaloWebhook: ''
   },
   currentUser: null,
@@ -160,7 +161,8 @@ function loadAllState() {
         firebaseConfig: (savedConfig.firebaseConfig && savedConfig.firebaseConfig.projectId)
           ? savedConfig.firebaseConfig
           : DEFAULT_FIREBASE_CONFIG,
-        driveFolderUrl: savedConfig.driveFolderUrl || DEFAULT_DRIVE_FOLDER_URL
+        driveFolderUrl: savedConfig.driveFolderUrl || DEFAULT_DRIVE_FOLDER_URL,
+        gasUrl: savedConfig.gasUrl || DEFAULT_GAS_URL
       };
     } else {
       state.config.firebaseConfig = DEFAULT_FIREBASE_CONFIG;
@@ -805,7 +807,7 @@ function renderDetailModalContent(rec) {
 
   document.getElementById('det-stage-buttons').innerHTML = WORKFLOW_STAGES.map(s => {
     const active = rec.stage === s;
-    return `<button type="button" onclick="setRecordStage('${s.replace(/'/g, "\\'")}')" class="w-full text-left px-3 py-2 rounded-lg border font-semibold transition cursor-pointer ${active ? 'bg-teal-700 text-white border-teal-700' : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'}">${active ? '✓ ' : ''}${s}</button>`;
+    return `<button type="button" onclick="openStageAssignModal('${s.replace(/'/g, "\\'")}')" class="w-full text-left px-3 py-2 rounded-lg border font-semibold transition cursor-pointer ${active ? 'bg-teal-700 text-white border-teal-700' : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'}">${active ? '✓ ' : ''}${s}</button>`;
   }).join('');
 
   document.getElementById('det-drive-open').href = (rec.drive && rec.drive.url) ? rec.drive.url : state.config.driveFolderUrl;
@@ -866,6 +868,60 @@ function closeDetailModal() {
   state.activeDetailId = null;
   document.getElementById('detail-modal').classList.add('hidden');
 }
+
+
+function openStageAssignModal(stage) {
+  const rec = state.records.find(r => r.id === state.activeDetailId);
+  if (!rec) return;
+  document.getElementById('sa-target-stage').value = stage;
+  document.getElementById('sa-stage-label').textContent = stage;
+  const sel = document.getElementById('sa-assignee');
+  sel.innerHTML = state.users.map(u => `<option value="${u.username}">${u.fullName} (${ROLE_LABELS[u.role] || u.role})</option>`).join('');
+  sel.value = rec.assignee || (state.currentUser ? state.currentUser.username : 'trung');
+  document.getElementById('sa-note').value = '';
+  document.getElementById('stage-assign-modal').classList.remove('hidden');
+}
+
+document.getElementById('stage-assign-form').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  const rec = state.records.find(r => r.id === state.activeDetailId);
+  if (!rec) return;
+  const newStage = document.getElementById('sa-target-stage').value;
+  const newAssignee = document.getElementById('sa-assignee').value;
+  const noteText = document.getElementById('sa-note').value.trim();
+
+  const oldAssigneeName = getUserName(rec.assignee);
+  const newAssigneeName = getUserName(newAssignee);
+
+  rec.stage = newStage;
+  rec.assignee = newAssignee;
+  rec.history = rec.history || [];
+  rec.history.unshift({
+    time: nowTimeStr(),
+    user: state.currentUser ? state.currentUser.fullName : 'Hệ thống',
+    action: `Chuyển bước: ${newStage} — Giao cho: ${newAssigneeName}${oldAssigneeName !== newAssigneeName ? ' (từ ' + oldAssigneeName + ')' : ''}${noteText ? ' • Ghi chú: ' + noteText : ''}`
+  });
+
+  if (noteText) {
+    rec.notes = rec.notes || [];
+    rec.notes.unshift({
+      id: 'n-' + Date.now(),
+      tag: 'Nội nghiệp',
+      text: `[Chuyển bước] ${noteText} (Giao: ${newAssigneeName})`,
+      author: state.currentUser ? state.currentUser.fullName : 'Hệ thống',
+      time: nowTimeStr(),
+      pinned: true
+    });
+  }
+
+  document.getElementById('stage-assign-modal').classList.add('hidden');
+  await saveRecordToCloud(rec);
+  addSystemLog(`Chuyển bước ${rec.code} → ${newStage} (Giao: ${newAssigneeName})`);
+  renderDetailModalContent(rec);
+  renderRecords();
+  renderCompletedRecords();
+  showToast(`✅ Đã chuyển bước & giao cho ${newAssigneeName}!`);
+});
 
 async function setRecordStage(stage) {
   const rec = state.records.find(r => r.id === state.activeDetailId);
@@ -1037,7 +1093,7 @@ function editCurrentDetail() {
 
 
 async function syncFolderToDrive(rec, silent = false) {
-  const gasUrl = (state.config && state.config.gasUrl || '').trim();
+  const gasUrl = ((state.config && state.config.gasUrl) || (typeof DEFAULT_GAS_URL !== 'undefined' ? DEFAULT_GAS_URL : '')).trim();
   if (!gasUrl) {
     if (!silent) {
       showToast('Chưa cấu hình URL Google Apps Script trong tab Drive & Đồng bộ!');
@@ -1242,7 +1298,9 @@ function populateCloudConfigForm() {
   const dUrl = document.getElementById('cfg-drive-folder-url');
   if (dUrl) dUrl.value = state.config.driveFolderUrl || DEFAULT_DRIVE_FOLDER_URL;
   const gUrl = document.getElementById('cfg-gas-url');
-  if (gUrl) gUrl.value = state.config.gasUrl || '';
+  if (gUrl) gUrl.value = state.config.gasUrl || DEFAULT_GAS_URL;
+  const gmEl = document.getElementById('cfg-gemini-key');
+  if (gmEl) gmEl.value = state.config.geminiApiKey || (typeof DEFAULT_GEMINI_API_KEY !== 'undefined' ? DEFAULT_GEMINI_API_KEY : '');
   const zUrl = document.getElementById('cfg-zalo-webhook');
   if (zUrl) zUrl.value = state.config.zaloWebhook || '';
   const codeBox = document.getElementById('gas-code-box');
@@ -1257,6 +1315,8 @@ function saveCloudConfig() {
   state.config.firebaseConfig = parsed;
   state.config.driveFolderUrl = document.getElementById('cfg-drive-folder-url').value.trim() || DEFAULT_DRIVE_FOLDER_URL;
   state.config.gasUrl = document.getElementById('cfg-gas-url').value.trim();
+  const gmIn = document.getElementById('cfg-gemini-key');
+  if (gmIn) state.config.geminiApiKey = gmIn.value.trim();
   state.config.zaloWebhook = document.getElementById('cfg-zalo-webhook').value.trim();
   saveLocalCache();
   _didAutoSeedRecords = false;
@@ -1626,3 +1686,133 @@ loadAllState();
 renderQuickLoginButtons();
 initFirebaseRealtime();
 if (state.currentUser) enterApp();
+
+
+let _ocrTargetMode = 'create'; // 'create' | 'detail'
+
+function getGeminiApiKey() {
+  return ((state.config && state.config.geminiApiKey) || (typeof DEFAULT_GEMINI_API_KEY !== 'undefined' ? DEFAULT_GEMINI_API_KEY : '')).trim();
+}
+
+async function runGeminiOcrOnFile(file, mode) {
+  const gasUrl = ((state.config && state.config.gasUrl) || (typeof DEFAULT_GAS_URL !== 'undefined' ? DEFAULT_GAS_URL : '')).trim();
+  if (!gasUrl) {
+    showToast('Chưa cấu hình URL Google Apps Script trong tab ☁️ Drive & Đồng bộ!');
+    return;
+  }
+  _ocrTargetMode = mode;
+  document.getElementById('ocr-result-modal').classList.remove('hidden');
+  document.getElementById('ocr-loading-box').classList.remove('hidden');
+  document.getElementById('ocr-fields-box').classList.add('hidden');
+
+  try {
+    const base64Data = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(',')[1]);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+
+    const res = await fetch(gasUrl, {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'ocrDocument',
+        mimeType: file.type || 'image/jpeg',
+        base64Data: base64Data
+      })
+    });
+
+    const json = await res.json();
+    if (!json || json.status !== 'ok' || !json.data) {
+      throw new Error((json && json.message) || 'Không nhận được kết quả OCR từ Google Apps Script.');
+    }
+
+    const parsed = json.data;
+    document.getElementById('ocr-doc-type').textContent = parsed.docType || 'Giấy tờ';
+    document.getElementById('ocr-res-owner').value = parsed.owner || '';
+    document.getElementById('ocr-res-cccd').value = parsed.cccd || '';
+    document.getElementById('ocr-res-address').value = parsed.address || '';
+    document.getElementById('ocr-res-sheet').value = parsed.sheetNo || '';
+    document.getElementById('ocr-res-parcel').value = parsed.parcelNo || '';
+    document.getElementById('ocr-res-area').value = parsed.area || '';
+    document.getElementById('ocr-res-note').value = parsed.note || '';
+
+    document.getElementById('ocr-loading-box').classList.add('hidden');
+    document.getElementById('ocr-fields-box').classList.remove('hidden');
+  } catch (err) {
+    console.error('OCR Error:', err);
+    document.getElementById('ocr-result-modal').classList.add('hidden');
+    showToast('Lỗi quét OCR: ' + (err.message || 'Kiểm tra lại Google Apps Script hoặc chất lượng ảnh.'));
+  }
+}
+
+function handleQuickOcrFromCreate(input) {
+  if (!input.files || !input.files[0]) return;
+  const file = input.files[0];
+  input.value = '';
+  runGeminiOcrOnFile(file, 'create');
+}
+
+function scanOcrFromDetail() {
+  const input = document.getElementById('det-file-input');
+  if (!input || !input.files || !input.files[0]) {
+    return showToast('Hãy chọn 1 file ảnh (Sổ đỏ / CCCD) ở ô Chọn tệp trước khi bấm Quét OCR!');
+  }
+  runGeminiOcrOnFile(input.files[0], 'detail');
+}
+
+async function applyOcrResult() {
+  const owner = document.getElementById('ocr-res-owner').value.trim();
+  const cccd = document.getElementById('ocr-res-cccd').value.trim();
+  const address = document.getElementById('ocr-res-address').value.trim();
+  const sheetNo = document.getElementById('ocr-res-sheet').value.trim();
+  const parcelNo = document.getElementById('ocr-res-parcel').value.trim();
+  const area = document.getElementById('ocr-res-area').value.trim();
+  const note = document.getElementById('ocr-res-note').value.trim();
+  const docType = document.getElementById('ocr-doc-type').textContent || 'Giấy tờ';
+
+  if (_ocrTargetMode === 'create') {
+    if (owner) document.getElementById('rec-owner').value = owner;
+    if (cccd) document.getElementById('rec-cccd').value = cccd;
+    if (address) document.getElementById('rec-address').value = address;
+    if (sheetNo) document.getElementById('rec-sheet-no').value = sheetNo;
+    if (parcelNo) document.getElementById('rec-parcel-no').value = parcelNo;
+    if (area) document.getElementById('rec-area').value = area;
+    if (note) {
+      const noteEl = document.getElementById('rec-initial-note');
+      noteEl.value = (noteEl.value ? noteEl.value + ' | ' : '') + `[OCR ${docType}] ${note}`;
+    }
+    showToast('✅ Đã điền thông tin OCR vào biểu mẫu tiếp nhận!');
+  } else {
+    const rec = state.records.find(r => r.id === state.activeDetailId);
+    if (!rec) return;
+    if (owner && !rec.owner) rec.owner = owner;
+    if (cccd) rec.cccd = cccd;
+    if (address && !rec.address) rec.address = address;
+    if (sheetNo) rec.sheetNo = sheetNo;
+    if (parcelNo) rec.parcelNo = parcelNo;
+    if (area) rec.area = area;
+    if (note) {
+      rec.notes = rec.notes || [];
+      rec.notes.unshift({
+        id: 'n-ocr-' + Date.now(),
+        tag: 'Bổ sung giấy tờ',
+        text: `[OCR ${docType}] ${note}`,
+        author: state.currentUser ? state.currentUser.fullName : 'AI OCR',
+        time: nowTimeStr(),
+        pinned: true
+      });
+    }
+    rec.history = rec.history || [];
+    rec.history.unshift({
+      time: nowTimeStr(),
+      user: state.currentUser ? state.currentUser.fullName : 'AI OCR',
+      action: `Quét OCR (${docType}) và cập nhật thông tin thửa đất / CCCD.`
+    });
+    await saveRecordToCloud(rec);
+    renderDetailModalContent(rec);
+    renderRecords();
+    showToast('✅ Đã cập nhật thông tin OCR vào hồ sơ!');
+  }
+  document.getElementById('ocr-result-modal').classList.add('hidden');
+}
