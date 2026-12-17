@@ -1312,6 +1312,22 @@ function loadTemplateContent() {
       <p><b>6. Nguồn gốc sử dụng đất:</b> ................................................................................................</p>
       <p><b>7. Tình trạng tranh chấp:</b> Sử dụng ổn định, không có tranh chấp.</p>
       ${signRight}`;
+  } else if (tpl === 'dinhchinh') {
+    area.innerHTML = `${header}
+      <h2 style="text-align:center; font-size:14pt; margin:14px 0 4px;">ĐƠN ĐỀ NGHỊ ĐÍNH CHÍNH GIẤY CHỨNG NHẬN</h2>
+      <p style="text-align:center; font-style:italic; margin-top:0;">(Đính chính sai sót thông tin trên GCN quyền sử dụng đất, quyền sở hữu tài sản gắn liền với đất)</p>
+      <p><b>Kính gửi:</b> Chi nhánh Văn phòng Đăng ký đất đai</p>
+      <p><b>1. Người sử dụng đất:</b> ${owner}</p>
+      <p><b>2. Số CCCD/CMND:</b> ${cccd} &nbsp;&nbsp;&nbsp; <b>Số điện thoại:</b> ${phone}</p>
+      <p><b>3. Địa chỉ liên hệ / Thường trú:</b> ${address}</p>
+      <p><b>4. Thông tin thửa đất trên GCN đã cấp:</b> Thửa đất số <b>${parcelNo}</b>, tờ bản đồ số <b>${sheetNo}</b>, diện tích <b>${areaM2} m²</b>, tại địa chỉ: ${address}.</p>
+      <p><b>5. Nội dung đề nghị đính chính sai sót:</b></p>
+      <p>- Thông tin ghi sai trên GCN: ................................................................................................</p>
+      <p>- Thông tin đề nghị đính chính lại thành: ................................................................................</p>
+      <p>- Lý do đính chính: ...........................................................................................................</p>
+      <p><b>6. Giấy tờ nộp kèm theo:</b> Bản gốc Giấy chứng nhận đã cấp; bản sao CCCD và giấy tờ chứng minh thông tin đúng.</p>
+      <p>Tôi xin cam đoan nội dung kê khai trên đơn là hoàn toàn đúng sự thật và chịu trách nhiệm trước pháp luật.</p>
+      ${signRight}`;
   } else if (tpl === 'mau14a') {
     area.innerHTML = `${header}
       <h2 style="text-align:center; font-size:14pt; margin:14px 0 4px;">DANH SÁCH NGƯỜI SỬ DỤNG CHUNG THỬA ĐẤT, CHỦ SỞ HỮU CHUNG TÀI SẢN</h2>
