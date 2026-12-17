@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GeoTask Pro v3.0 — Firebase Realtime & Google Drive</title>
+  <title>GeoTask Pro v1.0 — Firebase Realtime & Google Drive</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
@@ -22,7 +22,7 @@
         <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-teal-700 text-white font-extrabold text-lg shadow-md">
           GT
         </div>
-        <h1 class="text-xl font-extrabold text-slate-900">GeoTask Pro v3.0</h1>
+        <h1 class="text-xl font-extrabold text-slate-900">GeoTask Pro v1.0</h1>
         <p class="text-xs text-slate-500">Quản lý Hồ sơ Đo đạc, Địa chính — Firebase Realtime &amp; Drive</p>
       </div>
 
@@ -268,7 +268,7 @@
                   <th class="py-3 px-3.5 text-center">Tờ</th>
                   <th class="py-3 px-3.5 text-center">Thửa</th>
                   <th class="py-3 px-3.5">Thời hạn trả KQ</th>
-                  <th class="py-3 px-3.5">Tiến độ &amp; Phụ trách</th>
+                  <th class="py-3 px-3.5">Tiến độ • Của ai • Giao cho</th>
                   <th class="py-3 px-3.5 finance-col">Tài chính</th>
                   <th class="py-3 px-3.5 text-right">Thao tác nhanh</th>
                 </tr>
@@ -654,7 +654,7 @@
           <div class="border border-teal-200 bg-teal-50/40 rounded-xl p-3.5 space-y-2.5">
             <div class="flex items-center justify-between">
               <h4 class="font-bold text-teal-950">📁 Cây thư mục &amp; Giấy tờ trên Google Drive</h4>
-              <a id="det-drive-open" href="#" target="_blank" class="px-2.5 py-1 bg-teal-700 hover:bg-teal-800 text-white rounded font-semibold text-[11px]">Mở Drive ↗</a>
+              <a id="det-drive-open" href="#" target="_blank" class="px-2.5 py-1 bg-teal-700 hover:bg-teal-800 text-white rounded font-semibold text-[11px]">Mở Drive ↗</a> <button type="button" onclick="createDriveFolderForCurrentDetail()" class="px-2.5 py-1 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-[11px] font-bold cursor-pointer">🔄 Tạo thư mục Drive</button>
             </div>
             <div id="det-drive-tree" class="bg-white p-2.5 rounded-lg border border-teal-200 font-mono text-[11px] space-y-0.5"></div>
 

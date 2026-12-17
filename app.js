@@ -569,7 +569,13 @@ function renderRecords() {
           </td>
           <td class="py-3 px-3.5">
             <div class="text-[11px] font-semibold text-slate-800">${r.stage}</div>
-            <div class="text-[10px] text-slate-500 mt-0.5">Phụ trách: <b>${getUserName(r.assignee)}</b></div>
+            <div class="text-[10px] text-indigo-700 mt-0.5">👤 Của: <b>${r.sourceOwner || r.ctv || getUserName(r.assignee)}</b></div>
+            <div class="text-[10px] text-teal-800">👉 Giao cho: <b>${getUserName(r.assignee)}</b></div>
+            ${(() => {
+              const pinnedNote = (r.notes || []).find(n => n.pinned) || (r.notes || [])[0];
+              if (!pinnedNote) return '';
+              return `<div class="mt-1 px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-[10px] text-amber-900 truncate max-w-[230px]" title="${pinnedNote.text}">📝 <b>${pinnedNote.tag}:</b> ${pinnedNote.text}</div>`;
+            })()}
           </td>
           <td class="py-3 px-3.5 finance-col ${isCTV ? 'hidden' : ''}">
             <div class="font-bold text-slate-800">${formatCurrency(r.totalFee)}</div>
@@ -598,9 +604,17 @@ function renderRecords() {
           <div class="font-bold text-sm text-slate-900">${r.owner}</div>
           <div class="text-slate-600">${r.type} — Tờ ${r.sheetNo || '-'}, Thửa ${r.parcelNo || '-'}</div>
           <div class="text-[11px] text-slate-500">${r.address}</div>
-          <div class="pt-2 border-t border-slate-200/70 flex justify-between items-center text-[11px]">
-            <span class="font-semibold text-teal-900">${r.stage}</span>
-            <span>${getUserName(r.assignee)}</span>
+          ${(() => {
+            const pinnedNote = (r.notes || []).find(n => n.pinned) || (r.notes || [])[0];
+            if (!pinnedNote) return '';
+            return `<div class="px-2 py-1 rounded bg-amber-50 border border-amber-200 text-[10px] text-amber-900">📝 <b>${pinnedNote.tag}:</b> ${pinnedNote.text}</div>`;
+          })()}
+          <div class="pt-2 border-t border-slate-200/70 space-y-0.5 text-[11px]">
+            <div class="font-semibold text-teal-900">${r.stage}</div>
+            <div class="flex justify-between text-[10px]">
+              <span class="text-indigo-700">Của: <b>${r.sourceOwner || r.ctv || getUserName(r.assignee)}</b></span>
+              <span class="text-teal-800">Giao: <b>${getUserName(r.assignee)}</b></span>
+            </div>
           </div>
         </div>
       `;
@@ -670,6 +684,7 @@ function openCreateModal() {
   document.getElementById('rec-receive-date').value = today;
   document.getElementById('rec-days').value = 15;
   calculateDueDate();
+  if (document.getElementById('rec-source-owner')) document.getElementById('rec-source-owner').value = state.currentUser ? state.currentUser.fullName : '';
   document.getElementById('rec-assignee').value = state.currentUser ? state.currentUser.username : 'trung';
   document.getElementById('rec-stage').value = WORKFLOW_STAGES[0];
   document.getElementById('record-modal').classList.remove('hidden');
@@ -703,6 +718,8 @@ document.getElementById('record-form').addEventListener('submit', async function
     rec.days = Number(document.getElementById('rec-days').value || 15);
     rec.dueDate = document.getElementById('rec-due-date').value;
     rec.assignee = document.getElementById('rec-assignee').value;
+    const soEl = document.getElementById('rec-source-owner');
+    rec.sourceOwner = soEl ? soEl.value.trim() : (rec.sourceOwner || '');
     rec.ctv = document.getElementById('rec-ctv').value.trim();
     rec.stage = document.getElementById('rec-stage').value;
     rec.totalFee = Number(document.getElementById('rec-total-fee').value || 0);
@@ -729,6 +746,7 @@ document.getElementById('record-form').addEventListener('submit', async function
       days: Number(document.getElementById('rec-days').value || 15),
       dueDate: document.getElementById('rec-due-date').value,
       assignee: document.getElementById('rec-assignee').value,
+      sourceOwner: (document.getElementById('rec-source-owner') ? document.getElementById('rec-source-owner').value.trim() : '') || (state.currentUser ? state.currentUser.fullName : ''),
       ctv: document.getElementById('rec-ctv').value.trim(),
       stage: document.getElementById('rec-stage').value,
       totalFee: Number(document.getElementById('rec-total-fee').value || 0),
@@ -744,7 +762,12 @@ document.getElementById('record-form').addEventListener('submit', async function
     state.records.unshift(rec);
     await saveRecordToCloud(rec);
     addSystemLog(`Tiếp nhận hồ sơ mới ${rec.code} (${rec.owner})`);
-    showToast(`Đã lưu & đồng bộ hồ sơ ${rec.code} lên Firebase!`);
+    if (state.config && state.config.gasUrl) {
+      showToast(`Đã lưu Firebase! Đang tạo thư mục Drive cho ${rec.code}...`);
+      syncFolderToDrive(rec, false);
+    } else {
+      showToast(`Đã lưu Firebase (chưa nhập URL Apps Script nên chưa tự tạo thư mục Drive).`);
+    }
   }
 
   closeRecordModal();
@@ -769,6 +792,8 @@ function renderDetailModalContent(rec) {
   document.getElementById('det-phone').textContent = `${rec.phone || 'Chưa có SĐT'} • CCCD: ${rec.cccd || '---'}`;
   document.getElementById('det-parcel').textContent = `Tờ ${rec.sheetNo || '-'} • Thửa ${rec.parcelNo || '-'} • Diện tích: ${rec.area || '-'} m²`;
   document.getElementById('det-address').textContent = rec.address || '---';
+  if (document.getElementById('det-source-owner')) document.getElementById('det-source-owner').textContent = rec.sourceOwner || rec.ctv || getUserName(rec.assignee);
+  if (document.getElementById('det-assignee-name')) document.getElementById('det-assignee-name').textContent = getUserName(rec.assignee);
   document.getElementById('det-due').textContent = `${formatDateVN(rec.dueDate)} (${days < 0 ? 'Quá ' + Math.abs(days) + ' ngày' : 'Còn ' + days + ' ngày'})`;
 
   const badge = document.getElementById('det-deadline-badge');
@@ -1001,12 +1026,65 @@ function editCurrentDetail() {
   document.getElementById('rec-days').value = rec.days || 15;
   document.getElementById('rec-due-date').value = rec.dueDate || offsetDateStr(15);
   document.getElementById('rec-assignee').value = rec.assignee || 'trung';
+  if (document.getElementById('rec-source-owner')) document.getElementById('rec-source-owner').value = rec.sourceOwner || rec.ctv || '';
   document.getElementById('rec-ctv').value = rec.ctv || '';
   document.getElementById('rec-stage').value = rec.stage || WORKFLOW_STAGES[0];
   document.getElementById('rec-total-fee').value = rec.totalFee || 0;
   document.getElementById('rec-paid-fee').value = rec.paidFee || 0;
   document.getElementById('rec-drive-link').value = (rec.drive && rec.drive.url) ? rec.drive.url : '';
   document.getElementById('record-modal').classList.remove('hidden');
+}
+
+
+async function syncFolderToDrive(rec, silent = false) {
+  const gasUrl = (state.config && state.config.gasUrl || '').trim();
+  if (!gasUrl) {
+    if (!silent) {
+      showToast('Chưa cấu hình URL Google Apps Script trong tab Drive & Đồng bộ!');
+    }
+    return false;
+  }
+  try {
+    if (!silent) showToast(`Đang tạo thư mục Drive cho ${rec.code}...`);
+    const res = await fetch(gasUrl, {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'createRecordAndFolder',
+        rootFolderId: DEFAULT_DRIVE_FOLDER_ID,
+        record: rec
+      })
+    });
+    const json = await res.json();
+    if (json && json.status === 'ok' && json.folderUrl) {
+      rec.drive = rec.drive || buildDefaultDriveMeta(rec.code, rec.owner, rec.address);
+      rec.drive.url = json.folderUrl;
+      rec.history = rec.history || [];
+      rec.history.unshift({
+        time: nowTimeStr(),
+        user: state.currentUser ? state.currentUser.fullName : 'Hệ thống',
+        action: `Đã tạo thư mục Google Drive: ${rec.drive.parentName}`
+      });
+      await saveRecordToCloud(rec);
+      if (state.activeDetailId === rec.id) {
+        renderDetailModalContent(rec);
+      }
+      if (!silent) showToast(`✅ Đã tạo thư mục Drive cho ${rec.code}!`);
+      return true;
+    } else {
+      if (!silent) showToast(`Lỗi tạo Drive: ${(json && json.message) || 'Không rõ'}`);
+      return false;
+    }
+  } catch (e) {
+    console.error('Drive create folder error:', e);
+    if (!silent) showToast('Không gọi được Google Apps Script (kiểm tra URL hoặc quyền Deploy: Anyone).');
+    return false;
+  }
+}
+
+async function createDriveFolderForCurrentDetail() {
+  const rec = state.records.find(r => r.id === state.activeDetailId);
+  if (!rec) return;
+  await syncFolderToDrive(rec, false);
 }
 
 async function uploadFilesToDrive() {
@@ -1088,7 +1166,9 @@ function exportToExcel() {
     'Ngày nhận': formatDateVN(r.receiveDate),
     'Hạn trả KQ': formatDateVN(r.dueDate),
     'Bước xử lý': r.stage,
-    'Phụ trách': getUserName(r.assignee),
+    'Hồ sơ của ai': r.sourceOwner || r.ctv || getUserName(r.assignee),
+    'Đang giao cho': getUserName(r.assignee),
+    'Ghi chú mới nhất': ((r.notes || []).find(n => n.pinned) || (r.notes || [])[0] || {}).text || '',
     'Tổng phí': r.totalFee,
     'Đã thu': r.paidFee
   }));
