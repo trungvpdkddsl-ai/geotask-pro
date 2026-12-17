@@ -1246,40 +1246,205 @@ function openTemplateForDetail() {
 }
 
 function loadTemplateContent() {
-  const recId = document.getElementById('editor-record-select').value;
-  const tpl = document.getElementById('editor-template-select').value;
-  const rec = state.records.find(r => r.id === recId) || state.records[0] || {};
+  const recSel = document.getElementById('editor-record-select');
+  const tplSel = document.getElementById('editor-template-select');
   const area = document.getElementById('a4-editor-area');
-  if (!area) return;
+  if (!area || !tplSel) return;
+
+  const recId = recSel ? recSel.value : '';
+  const tpl = tplSel.value;
+  const rec = state.records.find(r => r.id === recId) || state.records[0] || {};
+  const today = new Date();
+  const d = String(today.getDate()).padStart(2, '0');
+  const m = String(today.getMonth() + 1).padStart(2, '0');
+  const y = today.getFullYear();
+  const owner = rec.owner || '...........................';
+  const cccd = rec.cccd || '...........................';
+  const phone = rec.phone || '...........................';
+  const address = rec.address || '...........................';
+  const sheetNo = rec.sheetNo || '....';
+  const parcelNo = rec.parcelNo || '....';
+  const areaM2 = rec.area || '....';
+  const code = rec.code || '........';
+  const type = rec.type || '........................';
+  const assignee = getUserName(rec.assignee);
+  const dueDate = formatDateVN(rec.dueDate);
 
   const header = `
     <div style="text-align:center; font-weight:bold; margin-bottom:16px;">
-      <div>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
-      <div style="text-decoration:underline;">Độc lập - Tự do - Hạnh phúc</div>
+      <div style="font-size:12pt;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+      <div style="font-size:12pt; text-decoration:underline;">Độc lập - Tự do - Hạnh phúc</div>
+    </div>
+  `;
+  const signRight = `
+    <div style="margin-top:24px; text-align:right;">
+      <div style="font-style:italic;">Ngày ${d} tháng ${m} năm ${y}</div>
+      <div style="font-weight:bold; margin-top:6px;">NGƯỜI LÀM ĐƠN / NGƯỜI KÝ</div>
+      <div style="font-style:italic; font-size:11pt;">(Ký, ghi rõ họ tên)</div>
+      <div style="height:55px;"></div>
+      <div style="font-weight:bold;">${owner}</div>
     </div>
   `;
 
   if (tpl === 'mau11') {
     area.innerHTML = `${header}
-      <h2 style="text-align:center; font-size:14pt; margin:16px 0;">ĐƠN ĐĂNG KÝ BIẾN ĐỘNG ĐẤT ĐAI, TÀI SẢN GẮN LIỀN VỚI ĐẤT</h2>
-      <p style="text-align:center; font-style:italic;">(Mẫu số 11/ĐK theo Nghị định 101/2024/NĐ-CP)</p>
+      <h2 style="text-align:center; font-size:14pt; margin:14px 0 4px;">ĐƠN ĐĂNG KÝ BIẾN ĐỘNG ĐẤT ĐAI, TÀI SẢN GẮN LIỀN VỚI ĐẤT</h2>
+      <p style="text-align:center; font-style:italic; margin-top:0;">(Mẫu số 11/ĐK ban hành kèm theo Nghị định số 101/2024/NĐ-CP)</p>
       <p><b>Kính gửi:</b> Chi nhánh Văn phòng Đăng ký đất đai</p>
-      <p><b>1. Người sử dụng đất:</b> ${rec.owner || '...........................'}</p>
-      <p><b>2. Số CCCD:</b> ${rec.cccd || '...........................'} &nbsp;&nbsp; <b>SĐT:</b> ${rec.phone || '...........................'}</p>
-      <p><b>3. Nội dung đăng ký biến động:</b> ${rec.type || '...........................'}</p>
-      <p><b>4. Thửa đất số:</b> ${rec.parcelNo || '....'} &nbsp;&nbsp; <b>Tờ bản đồ số:</b> ${rec.sheetNo || '....'} &nbsp;&nbsp; <b>Diện tích:</b> ${rec.area || '....'} m²</p>
-      <p><b>5. Địa chỉ thửa đất:</b> ${rec.address || '...........................'}</p>
-      <br/><p style="text-align:right;"><i>Ngày ..... tháng ..... năm 2026</i><br/><b>Người làm đơn</b><br/><br/><br/><b>${rec.owner || ''}</b></p>
-    `;
+      <p><b>1. Người sử dụng đất, chủ sở hữu tài sản gắn liền với đất:</b> ${owner}</p>
+      <p><b>2. Giấy tờ nhân thân (CCCD/CMND):</b> ${cccd} &nbsp;&nbsp;&nbsp; <b>Số điện thoại:</b> ${phone}</p>
+      <p><b>3. Địa chỉ liên hệ / Thường trú:</b> ${address}</p>
+      <p><b>4. Nội dung đăng ký biến động:</b> ${type}</p>
+      <p><b>5. Thông tin thửa đất đăng ký biến động:</b> Thửa đất số <b>${parcelNo}</b>, tờ bản đồ số <b>${sheetNo}</b>, diện tích <b>${areaM2} m²</b>, tại địa chỉ: ${address}.</p>
+      <p><b>6. Giấy tờ nộp kèm theo đơn:</b> Bản gốc Giấy chứng nhận đã cấp; bản sao CCCD; hồ sơ kỹ thuật thửa đất (nếu có).</p>
+      <p>Tôi xin cam đoan nội dung kê khai trên đơn là hoàn toàn đúng sự thật và chịu trách nhiệm trước pháp luật.</p>
+      ${signRight}`;
+  } else if (tpl === 'mau04') {
+    area.innerHTML = `${header}
+      <h2 style="text-align:center; font-size:14pt; margin:14px 0 4px;">ĐƠN ĐĂNG KÝ ĐẤT ĐAI, TÀI SẢN GẮN LIỀN VỚI ĐẤT</h2>
+      <p style="text-align:center; font-style:italic; margin-top:0;">(Mẫu số 04/ĐK — Cấp GCN lần đầu theo Nghị định 101/2024/NĐ-CP)</p>
+      <p><b>Kính gửi:</b> Ủy ban nhân dân xã/phường .................................</p>
+      <p><b>1. Người sử dụng đất:</b> ${owner}</p>
+      <p><b>2. Số CCCD:</b> ${cccd} &nbsp;&nbsp;&nbsp; <b>SĐT:</b> ${phone}</p>
+      <p><b>3. Địa chỉ thường trú:</b> ${address}</p>
+      <p><b>4. Thửa đất đề nghị đăng ký:</b> Thửa số <b>${parcelNo}</b>, tờ bản đồ số <b>${sheetNo}</b>, diện tích <b>${areaM2} m²</b>.</p>
+      <p><b>5. Địa chỉ thửa đất:</b> ${address}</p>
+      <p><b>6. Nguồn gốc sử dụng đất:</b> ................................................................................................</p>
+      <p><b>7. Tình trạng tranh chấp:</b> Sử dụng ổn định, không có tranh chấp.</p>
+      ${signRight}`;
+  } else if (tpl === 'mau14a') {
+    area.innerHTML = `${header}
+      <h2 style="text-align:center; font-size:14pt; margin:14px 0 4px;">DANH SÁCH NGƯỜI SỬ DỤNG CHUNG THỬA ĐẤT, CHỦ SỞ HỮU CHUNG TÀI SẢN</h2>
+      <p style="text-align:center; font-style:italic; margin-top:0;">(Mẫu số 14a/ĐK kèm theo Đơn đăng ký thửa số ${parcelNo}, tờ ${sheetNo})</p>
+      <table style="width:100%; border-collapse:collapse; margin-top:12px;" border="1">
+        <thead>
+          <tr style="background:#f1f5f9;">
+            <th style="padding:6px;">STT</th>
+            <th style="padding:6px;">Họ và tên</th>
+            <th style="padding:6px;">Số CCCD</th>
+            <th style="padding:6px;">Địa chỉ thường trú</th>
+            <th style="padding:6px;">Ghi chú</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="padding:6px; text-align:center;">1</td>
+            <td style="padding:6px;">${owner}</td>
+            <td style="padding:6px;">${cccd}</td>
+            <td style="padding:6px;">${address}</td>
+            <td style="padding:6px;">Người đại diện</td>
+          </tr>
+          <tr>
+            <td style="padding:6px; text-align:center;">2</td>
+            <td style="padding:6px;">&nbsp;</td>
+            <td style="padding:6px;">&nbsp;</td>
+            <td style="padding:6px;">&nbsp;</td>
+            <td style="padding:6px;">&nbsp;</td>
+          </tr>
+        </tbody>
+      </table>
+      ${signRight}`;
+  } else if (tpl === 'ranhgioi' || tpl === 'motaranhgioi') {
+    const title = tpl === 'ranhgioi'
+      ? 'BIÊN BẢN XÁC ĐỊNH RANH GIỚI, MỐC GIỚI THỬA ĐẤT'
+      : 'BẢN MÔ TẢ RANH GIỚI, MỐC GIỚI THỬA ĐẤT';
+    area.innerHTML = `${header}
+      <h2 style="text-align:center; font-size:14pt; margin:14px 0;">${title}</h2>
+      <p>Hôm nay, ngày ${d} tháng ${m} năm ${y}, tại thửa đất số <b>${parcelNo}</b>, tờ bản đồ số <b>${sheetNo}</b>, địa chỉ: ${address}.</p>
+      <p><b>1. Chủ sử dụng đất:</b> ${owner} &nbsp;&nbsp; <b>CCCD:</b> ${cccd} &nbsp;&nbsp; <b>SĐT:</b> ${phone}</p>
+      <p><b>2. Đơn vị / Cán bộ đo đạc:</b> ${assignee}</p>
+      <p><b>3. Diện tích hiện trạng đo đạc:</b> <b>${areaM2} m²</b></p>
+      <p><b>4. Mô tả ranh giới tiếp giáp:</b></p>
+      <p>- Phía Bắc giáp: ...........................................................</p>
+      <p>- Phía Nam giáp: ...........................................................</p>
+      <p>- Phía Đông giáp: ..........................................................</p>
+      <p>- Phía Tây giáp: ...........................................................</p>
+      <p>Các bên đã thống nhất ranh giới, mốc giới sử dụng ổn định, không có tranh chấp và cùng ký tên xác nhận dưới đây.</p>
+      ${signRight}`;
+  } else if (tpl === 'hopdong' || tpl === 'tangcho') {
+    const isTC = tpl === 'tangcho';
+    area.innerHTML = `${header}
+      <h2 style="text-align:center; font-size:14pt; margin:14px 0;">${isTC ? 'HỢP ĐỒNG TẶNG CHO QUYỀN SỬ DỤNG ĐẤT' : 'HỢP ĐỒNG CHUYỂN NHƯỢNG QUYỀN SỬ DỤNG ĐẤT'}</h2>
+      <p>Hôm nay, ngày ${d} tháng ${m} năm ${y}, chúng tôi gồm có:</p>
+      <p><b>BÊN ${isTC ? 'TẶNG CHO' : 'CHUYỂN NHƯỢNG'} (BÊN A):</b></p>
+      <p>Ông/Bà: <b>${owner}</b> &nbsp;&nbsp; CCCD: <b>${cccd}</b> &nbsp;&nbsp; SĐT: ${phone}</p>
+      <p>Địa chỉ: ${address}</p>
+      <p><b>BÊN ${isTC ? 'NHẬN TẶNG CHO' : 'NHẬN CHUYỂN NHƯỢNG'} (BÊN B):</b></p>
+      <p>Ông/Bà: .................................... &nbsp;&nbsp; CCCD: ..............................</p>
+      <p><b>ĐỐI TƯỢNG HỢP ĐỒNG:</b> Thửa đất số <b>${parcelNo}</b>, tờ bản đồ số <b>${sheetNo}</b>, diện tích <b>${areaM2} m²</b> tại ${address}.</p>
+      ${isTC ? '' : '<p><b>GIÁ CHUYỂN NHƯỢNG:</b> ................................. VNĐ (Bằng chữ: ..........................................)</p>'}
+      <p>Hai bên cam kết thực hiện đúng các thỏa thuận và quy định của Luật Đất đai 2024.</p>
+      ${signRight}`;
+  } else if (tpl === 'thuake') {
+    area.innerHTML = `${header}
+      <h2 style="text-align:center; font-size:14pt; margin:14px 0;">VĂN BẢN THỎA THUẬN PHÂN CHIA DI SẢN THỪA KẾ</h2>
+      <p>Hôm nay, ngày ${d} tháng ${m} năm ${y}, chúng tôi là những người thừa kế hợp pháp gồm có:</p>
+      <p><b>Người đại diện / Kê khai:</b> ${owner} &nbsp;&nbsp; CCCD: ${cccd} &nbsp;&nbsp; SĐT: ${phone}</p>
+      <p><b>Di sản thừa kế là quyền sử dụng đất:</b> Thửa đất số <b>${parcelNo}</b>, tờ bản đồ số <b>${sheetNo}</b>, diện tích <b>${areaM2} m²</b> tại ${address}.</p>
+      <p>Chúng tôi thống nhất thỏa thuận phân chia di sản thừa kế nêu trên theo đúng quy định của Bộ luật Dân sự và Luật Đất đai 2024.</p>
+      ${signRight}`;
+  } else if (tpl === 'uyquyen') {
+    area.innerHTML = `${header}
+      <h2 style="text-align:center; font-size:14pt; margin:14px 0;">GIẤY ỦY QUYỀN THỰC HIỆN THỦ TỤC ĐẤT ĐAI</h2>
+      <p><b>BÊN ỦY QUYỀN (BÊN A):</b> ${owner} &nbsp;&nbsp; CCCD: ${cccd} &nbsp;&nbsp; SĐT: ${phone}</p>
+      <p>Địa chỉ: ${address}</p>
+      <p><b>BÊN ĐƯỢC ỦY QUYỀN (BÊN B):</b> ${assignee}</p>
+      <p><b>NỘI DUNG ỦY QUYỀN:</b> Liên hệ Chi nhánh VPĐKĐĐ, cơ quan thuế và bộ phận Một cửa để nộp hồ sơ, nhận thông báo thuế và nhận kết quả đối với thửa đất số <b>${parcelNo}</b>, tờ bản đồ số <b>${sheetNo}</b>, diện tích <b>${areaM2} m²</b> tại ${address} (Thủ tục: ${type}).</p>
+      ${signRight}`;
   } else {
     area.innerHTML = `${header}
-      <h2 style="text-align:center; font-size:14pt; margin:16px 0;">${document.getElementById('editor-template-select').selectedOptions[0].text.toUpperCase()}</h2>
-      <p><b>Mã hồ sơ:</b> ${rec.code || ''}</p>
-      <p><b>Chủ sử dụng đất:</b> ${rec.owner || ''} &nbsp;&nbsp; <b>SĐT:</b> ${rec.phone || ''}</p>
-      <p><b>Thửa đất số:</b> ${rec.parcelNo || '-'}, <b>Tờ bản đồ số:</b> ${rec.sheetNo || '-'}, <b>Diện tích:</b> ${rec.area || '-'} m²</p>
-      <p><b>Địa chỉ thửa đất:</b> ${rec.address || ''}</p>
-      <p><b>Hạn trả kết quả dự kiến:</b> ${formatDateVN(rec.dueDate)}</p>
-    `;
+      <h2 style="text-align:center; font-size:14pt; margin:14px 0;">PHIẾU TIẾP NHẬN HỒ SƠ &amp; HẸN TRẢ KẾT QUẢ</h2>
+      <p><b>Mã hồ sơ:</b> ${code}</p>
+      <p><b>Chủ sử dụng đất:</b> ${owner} &nbsp;&nbsp; <b>SĐT:</b> ${phone} &nbsp;&nbsp; <b>CCCD:</b> ${cccd}</p>
+      <p><b>Loại thủ tục:</b> ${type}</p>
+      <p><b>Thửa đất số:</b> ${parcelNo} &nbsp;&nbsp; <b>Tờ bản đồ số:</b> ${sheetNo} &nbsp;&nbsp; <b>Diện tích:</b> ${areaM2} m²</p>
+      <p><b>Địa chỉ thửa đất:</b> ${address}</p>
+      <p><b>Cán bộ tiếp nhận / phụ trách:</b> ${assignee}</p>
+      <p><b>Ngày hẹn trả kết quả dự kiến:</b> <b>${dueDate}</b></p>
+      ${signRight}`;
+  }
+}
+
+async function runAiFillTemplate() {
+  const gasUrl = ((state.config && state.config.gasUrl) || (typeof DEFAULT_GAS_URL !== 'undefined' ? DEFAULT_GAS_URL : '')).trim();
+  if (!gasUrl) {
+    return showToast('Chưa cấu hình URL Google Apps Script!');
+  }
+  const recSel = document.getElementById('editor-record-select');
+  const rec = state.records.find(r => r.id === (recSel ? recSel.value : '')) || state.records[0];
+  if (!rec) return showToast('Vui lòng chọn 1 hồ sơ trước khi nhờ AI điền.');
+
+  const area = document.getElementById('a4-editor-area');
+  const btn = document.getElementById('btn-ai-fill-template');
+  const customPrompt = (document.getElementById('ai-editor-prompt') ? document.getElementById('ai-editor-prompt').value.trim() : '');
+
+  const oldBtnText = btn.textContent;
+  btn.textContent = '⏳ AI đang điền & chuẩn hóa...';
+  btn.disabled = true;
+
+  try {
+    const res = await fetch(gasUrl, {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'aiFillTemplate',
+        record: rec,
+        templateHtml: area.innerHTML,
+        instruction: customPrompt
+      })
+    });
+    const json = await res.json();
+    if (json && json.status === 'ok' && json.html) {
+      area.innerHTML = json.html;
+      showToast('✨ AI đã tự động điền & chuẩn hóa văn bản mẫu!');
+    } else {
+      throw new Error((json && json.message) || 'Chưa cập nhật hàm aiFillTemplate trong Apps Script.');
+    }
+  } catch (err) {
+    console.error('AI Fill Error:', err);
+    showToast('Lỗi AI điền mẫu: ' + (err.message || 'Kiểm tra lại Google Apps Script.'));
+  } finally {
+    btn.textContent = oldBtnText;
+    btn.disabled = false;
   }
 }
 
@@ -1717,7 +1882,7 @@ async function runGeminiOcrOnFile(file, mode) {
       method: 'POST',
       body: JSON.stringify({
         action: 'ocrDocument',
-        mimeType: file.type || 'image/jpeg',
+        mimeType: file.type || (file.name && file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg'),
         base64Data: base64Data
       })
     });

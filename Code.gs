@@ -1,18 +1,18 @@
-// DÙNG ĐỂ TẠO THƯ MỤC, UPLOAD FILE DRIVE & QUÉT OCR (GIẤU KÍN API KEY)
+// DÙNG ĐỂ TẠO THƯ MỤC, UPLOAD FILE DRIVE, QUÉT OCR (ẢNH/PDF) & AI ĐIỀN BIỂU MẪU
 var ROOT_DRIVE_FOLDER_ID = '13o40Ox6mcWQuzK3YCjXRhgwL6eCb2Y-S';
-var GEMINI_API_KEY = 'AQ.Ab8RN6K50EKn8Y3UAAXsAGhyOZEU-mROC-k6i8m0UBOhBLIFYQ'; // Bảo mật bên phía Google Apps Script
+var GEMINI_API_KEY = 'AQ.Ab8RN6K50EKn8Y3UAAXsAGhyOZEU-mROC-k6i8m0UBOhBLIFYQ';
 
 function doPost(e) {
   try {
     var payload = JSON.parse(e.postData.contents);
     var action = payload.action;
 
-    // 1. QUÉT OCR BẰNG GEMINI VISION (GIẤU KÍN API KEY)
+    // 1. QUÉT OCR ẢNH HOẶC FILE PDF BẰNG GEMINI VISION
     if (action === 'ocrDocument') {
       var promptText =
-        'Bạn là trợ lý OCR chuyên đọc giấy tờ đất đai Việt Nam (Sổ đỏ/GCN QSDĐ, CCCD/CMND). ' +
-        'Hãy đọc kỹ hình ảnh này và trả về DUY NHẤT 1 đối tượng JSON hợp lệ (không kèm markdown): ' +
-        '{"docType": "Sổ đỏ / GCN" hoặc "CCCD / CMND" hoặc "Giấy tờ khác", ' +
+        'Bạn là trợ lý OCR chuyên đọc giấy tờ đất đai Việt Nam (Sổ đỏ/GCN QSDĐ, CCCD/CMND, trích lục, file PDF scan). ' +
+        'Hãy đọc kỹ tài liệu này và trả về DUY NHẤT 1 đối tượng JSON hợp lệ (không kèm markdown): ' +
+        '{"docType": "Sổ đỏ / GCN" hoặc "CCCD / CMND" hoặc "Tài liệu PDF / Khác", ' +
         '"owner": "Họ và tên đầy đủ (chủ sử dụng đất hoặc người trên CCCD)", ' +
         '"cccd": "Số CCCD/CMND nếu có, không thì để trống", ' +
         '"address": "Địa chỉ thửa đất hoặc nơi thường trú", ' +
@@ -51,9 +51,37 @@ function doPost(e) {
       return jsonResponse_({ status: 'ok', data: parsed });
     }
 
+    // 2. AI TỰ ĐỘNG ĐIỀN & CHUẨN HÓA VĂN BẢN MẪU
+    if (action === 'aiFillTemplate') {
+      var recJson = JSON.stringify(payload.record || {});
+      var fillPrompt =
+        'Bạn là chuyên gia pháp lý đất đai Việt Nam (am hiểu Luật Đất đai 2024 & Nghị định 101/2024/NĐ-CP, thể thức văn bản hành chính Nghị định 30/2020/NĐ-CP). ' +
+        'Dựa vào dữ liệu hồ sơ sau (gồm cả ghi chú nếu có):\n' + recJson + '\n\n' +
+        'Yêu cầu bổ sung của người dùng: ' + (payload.instruction || 'Điền đầy đủ các trường còn trống phù hợp và giữ nguyên bố cục HTML đẹp, chuẩn hành chính.') + '\n\n' +
+        'Hãy trả về DUY NHẤT mã HTML hoàn chỉnh bên trong trang A4 (không kèm markdown ```html):\n' + (payload.templateHtml || '');
+
+      var ep2 = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(GEMINI_API_KEY);
+      var resp2 = UrlFetchApp.fetch(ep2, {
+        method: 'post',
+        contentType: 'application/json',
+        payload: JSON.stringify({ contents: [{ parts: [{ text: fillPrompt }] }] }),
+        muteHttpExceptions: true
+      });
+      var resJson2 = JSON.parse(resp2.getContentText());
+      var htmlOut = '';
+      if (resJson2 && resJson2.candidates && resJson2.candidates[0] && resJson2.candidates[0].content && resJson2.candidates[0].content.parts && resJson2.candidates[0].content.parts[0]) {
+        htmlOut = resJson2.candidates[0].content.parts[0].text;
+      }
+      if (!htmlOut) {
+        return jsonResponse_({ status: 'error', message: (resJson2 && resJson2.error && resJson2.error.message) || 'Không nhận được phản hồi từ AI.' });
+      }
+      htmlOut = htmlOut.replace(/\x60\x60\x60html/gi, '').replace(/\x60\x60\x60/g, '').trim();
+      return jsonResponse_({ status: 'ok', html: htmlOut });
+    }
+
     var rootFolder = DriveApp.getFolderById(payload.rootFolderId || ROOT_DRIVE_FOLDER_ID);
 
-    // 2. TẠO THƯ MỤC HỒ SƠ & 4 THƯ MỤC CON
+    // 3. TẠO THƯ MỤC HỒ SƠ & 4 THƯ MỤC CON
     if (action === 'createRecordAndFolder' || action === 'upsertRecord') {
       var rec = payload.record;
       var folderName = (rec.drive && rec.drive.parentName) ? rec.drive.parentName : (rec.code + '_' + rec.owner);
@@ -71,7 +99,7 @@ function doPost(e) {
       return jsonResponse_({ status: 'ok', folderUrl: folder.getUrl() });
     }
 
-    // 3. UPLOAD FILE LÊN DRIVE
+    // 4. UPLOAD FILE LÊN DRIVE
     if (action === 'uploadFile') {
       var parentFolder = getOrCreateSubFolder_(rootFolder, payload.folderName);
       var subFolder = getOrCreateSubFolder_(parentFolder, payload.subfolder || '01_CCCD_Giay_to_tuy_than');
