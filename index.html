@@ -468,6 +468,18 @@
       </div>
 
       <form id="record-form" class="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+        <div class="bg-gradient-to-r from-indigo-50 to-teal-50 p-3.5 rounded-xl border border-indigo-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div>
+            <div class="font-bold text-indigo-900">🤖 Quét OCR AI (Sổ đỏ / GCN / CCCD)</div>
+            <div class="text-[11px] text-indigo-700">Chọn ảnh sổ đỏ hoặc CCCD để AI tự động lọc họ tên, số CCCD, tờ, thửa, diện tích, địa chỉ.</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="ocr-create-file-input" type="file" accept="image/*" class="hidden" onchange="handleQuickOcrFromCreate(this)" />
+            <button type="button" onclick="document.getElementById('ocr-create-file-input').click()" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold text-[11px] cursor-pointer shadow-sm">
+              📷 Quét ảnh tự điền
+            </button>
+          </div>
+        </div>
         <input type="hidden" id="rec-edit-id" />
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
