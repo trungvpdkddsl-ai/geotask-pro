@@ -810,7 +810,24 @@ function renderDetailModalContent(rec) {
     return `<button type="button" onclick="openStageAssignModal('${s.replace(/'/g, "\\'")}')" class="w-full text-left px-3 py-2 rounded-lg border font-semibold transition cursor-pointer ${active ? 'bg-teal-700 text-white border-teal-700' : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'}">${active ? '✓ ' : ''}${s}</button>`;
   }).join('');
 
-  document.getElementById('det-drive-open').href = (rec.drive && rec.drive.url) ? rec.drive.url : state.config.driveFolderUrl;
+  const driveOpenBtn = document.getElementById('det-drive-open');
+  if (driveOpenBtn) {
+    driveOpenBtn.href = (rec.drive && rec.drive.url) ? rec.drive.url : '#';
+    driveOpenBtn.title = (rec.drive && rec.drive.url)
+      ? ('Mở đúng thư mục hồ sơ: ' + (rec.drive.parentName || rec.code))
+      : 'Chưa có link thư mục riêng — bấm để tự tạo/lấy đúng thư mục của hồ sơ';
+  }
+  const completeBtn = document.getElementById('det-complete-btn');
+  if (completeBtn) {
+    const isStep5 = rec.stage === WORKFLOW_STAGES[4];
+    completeBtn.disabled = !isStep5;
+    completeBtn.className = isStep5
+      ? 'px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg cursor-pointer'
+      : 'px-3.5 py-2 bg-slate-200 text-slate-400 text-xs font-bold rounded-lg cursor-not-allowed';
+    completeBtn.title = isStep5
+      ? 'Xác nhận hoàn thành và đóng hồ sơ'
+      : 'Chỉ bấm được khi hồ sơ đã chuyển sang bước 5: Hoàn thành & Trả kết quả';
+  }
   document.getElementById('det-drive-tree').innerHTML = `<div class="font-bold text-teal-800">📁 ${rec.drive.parentName}</div>` +
     (rec.drive.subfolders || []).map(sf => `<div class="pl-4 text-slate-600">├── 📂 ${sf}</div>`).join('');
 
@@ -1045,7 +1062,32 @@ async function togglePinNote(idx) {
   renderRecords();
 }
 
+async function openRecordDriveFolder(e) {
+  if (e) e.preventDefault();
+  const rec = state.records.find(r => r.id === state.activeDetailId);
+  if (!rec) return;
+  if (rec.drive && rec.drive.url) {
+    window.open(rec.drive.url, '_blank', 'noopener');
+    return;
+  }
+  showToast(`Đang lấy / tạo đúng thư mục Drive cho hồ sơ ${rec.code}...`);
+  const ok = await syncFolderToDrive(rec, true);
+  if (ok && rec.drive && rec.drive.url) {
+    const btn = document.getElementById('det-drive-open');
+    if (btn) btn.href = rec.drive.url;
+    window.open(rec.drive.url, '_blank', 'noopener');
+  } else {
+    showToast('Chưa lấy được link thư mục riêng của hồ sơ. Vui lòng kiểm tra Google Apps Script!');
+  }
+}
+
 async function markDetailCompleted() {
+  const rec = state.records.find(r => r.id === state.activeDetailId);
+  if (!rec) return;
+  if (rec.stage !== WORKFLOW_STAGES[4]) {
+    showToast('⚠️ Chỉ có thể bấm Hoàn thành khi hồ sơ đang ở bước 5: Hoàn thành & Trả kết quả!');
+    return;
+  }
   await setRecordStage(WORKFLOW_STAGES[4]);
   closeDetailModal();
 }
