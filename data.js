@@ -170,7 +170,7 @@ function doPost(e) {
       if (!rawText) {
         return jsonResponse_({ status: 'error', message: (resJson && resJson.error && resJson.error.message) || 'Không nhận được phản hồi từ Gemini Vision.' });
       }
-      var cleaned = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
+      var cleaned = rawText.replace(/\x60\x60\x60json/gi, '').replace(/\x60\x60\x60/g, '').trim();
       var parsed = JSON.parse(cleaned);
       return jsonResponse_({ status: 'ok', data: parsed });
     }
