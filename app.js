@@ -1208,13 +1208,48 @@ function clearSystemLogs() {
 function renderUsersList() {
   const el = document.getElementById('view-users-container');
   if (!el) return;
-  el.innerHTML = state.users.map(u => `
-    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-1 text-xs">
-      <div class="font-bold text-slate-900 text-sm">${u.fullName}</div>
-      <div class="font-mono text-teal-700">@${u.username} • Mật khẩu: ${u.password}</div>
-      <div class="text-slate-500">${ROLE_LABELS[u.role] || u.role}</div>
-    </div>
-  `).join('');
+  el.innerHTML = state.users.map(u => {
+    const isSelf = state.currentUser && state.currentUser.username === u.username;
+    const isDefaultAdmin = u.username === 'trung';
+    const canDelete = state.currentUser && state.currentUser.role === 'admin' && !isSelf && !isDefaultAdmin;
+    return `
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-start justify-between gap-2 text-xs">
+        <div class="space-y-1 min-w-0">
+          <div class="font-bold text-slate-900 text-sm truncate">${u.fullName}</div>
+          <div class="font-mono text-teal-700">@${u.username} • Mật khẩu: ${u.password}</div>
+          <div class="text-slate-500">${ROLE_LABELS[u.role] || u.role}</div>
+        </div>
+        ${canDelete ? `<button type="button" onclick="deleteUser('${u.username}')" title="Xóa tài khoản @${u.username}" class="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 rounded-lg font-semibold text-[11px] shrink-0 transition cursor-pointer">🗑️ Xóa</button>` : ''}
+      </div>
+    `;
+  }).join('');
+}
+
+async function deleteUser(username) {
+  if (!state.currentUser || state.currentUser.role !== 'admin') {
+    return showToast('Chỉ Quản lý hệ thống mới có quyền xóa nhân sự!');
+  }
+  if (username === 'trung' || username === state.currentUser.username) {
+    return showToast('Không thể xóa tài khoản quản trị mặc định hoặc chính bạn!');
+  }
+  const target = state.users.find(u => u.username === username);
+  if (!target) return;
+  if (!confirm(`Xóa tài khoản ${target.fullName} (@${username})?`)) return;
+
+  state.users = state.users.filter(u => u.username !== username);
+  saveLocalCache();
+  if (db) {
+    try {
+      await db.collection('geotask_users').doc(username).delete();
+    } catch (e) {
+      console.error('Delete user Firestore error:', e);
+    }
+  }
+  addSystemLog(`Xóa tài khoản nhân sự: ${target.fullName} (@${username})`);
+  populateSelectOptions();
+  renderUsersList();
+  renderQuickLoginButtons();
+  showToast(`Đã xóa tài khoản @${username}`);
 }
 
 function openAddUserModal() {
