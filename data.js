@@ -6,6 +6,16 @@ const STORAGE_KEYS = {
   SESSION: 'geotask_pro_v3_session'
 };
 
+// Cấu hình Firebase mặc định (tự động kết nối trên mọi thiết bị)
+const DEFAULT_FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyCxRp2-j7ZIcO9NCCsGaWuyq4zN_hMENkU',
+  authDomain: 'geotask-5068a.firebaseapp.com',
+  projectId: 'geotask-5068a',
+  storageBucket: 'geotask-5068a.firebasestorage.app',
+  messagingSenderId: '821775388876',
+  appId: '1:821775388876:web:ba67d2897525d7112bf269'
+};
+
 const DEFAULT_DRIVE_FOLDER_ID = '13o40Ox6mcWQuzK3YCjXRhgwL6eCb2Y-S';
 const DEFAULT_DRIVE_FOLDER_URL = 'https://drive.google.com/drive/folders/13o40Ox6mcWQuzK3YCjXRhgwL6eCb2Y-S';
 
@@ -61,7 +71,7 @@ function offsetDateStr(days) {
 
 function buildDefaultDriveMeta(code, owner, address) {
   const cleanOwner = removeVietnameseTones(owner);
-  const cleanAddr = removeVietnameseTones(address.split(',')[0] || address);
+  const cleanAddr = removeVietnameseTones((address || '').split(',')[0] || address);
   return {
     parentName: `${code}_${cleanOwner}_${cleanAddr}`,
     url: DEFAULT_DRIVE_FOLDER_URL,
