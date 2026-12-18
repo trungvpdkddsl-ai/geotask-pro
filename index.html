@@ -373,6 +373,84 @@
               </div>
             </div>
 
+            <!-- KHỐI TÙY CHỈNH THÀNH PHẦN HỒ SƠ & THÊM/BỚT MẪU -->
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-2.5">
+              <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                <h4 class="font-extrabold text-slate-800 text-xs">📂 Thành phần hồ sơ (Thêm / Bớt)</h4>
+                <button type="button" onclick="insertSelectedAttachmentsToDoc()" class="px-2 py-1 bg-teal-50 hover:bg-teal-100 text-teal-800 font-bold rounded text-[10px] cursor-pointer" title="Chèn danh sách thành phần hồ sơ vào trang A4">
+                  + Chèn vào đơn
+                </button>
+              </div>
+              <div id="doc-components-list" class="space-y-1.5 max-h-40 overflow-y-auto pr-1 text-[11px]"></div>
+              <div class="flex gap-1.5 pt-1">
+                <input id="doc-component-new" type="text" placeholder="VD: Giấy xác nhận tình trạng hôn nhân..." class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-[11px]" />
+                <button type="button" onclick="addDocComponent()" class="px-2.5 py-1.5 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-lg text-[11px] cursor-pointer shrink-0">+ Thêm</button>
+              </div>
+              <div class="pt-2 border-t border-slate-100 flex gap-1.5">
+                <button type="button" onclick="saveCurrentAsCustomTemplate()" class="flex-1 px-2.5 py-1.5 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-lg text-[10px] cursor-pointer">
+                  💾 Lưu mẫu mới
+                </button>
+                <button type="button" onclick="deleteSelectedCustomTemplate()" class="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold rounded-lg text-[10px] cursor-pointer">
+                  🗑️ Xóa mẫu
+                </button>
+              </div>
+            </div>
+
+            <!-- KHỐI THÔNG TIN BỔ SUNG (ĐỒNG SỞ HỮU, MỐI QUAN HỆ, GCN...) -->
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-2.5">
+              <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                <h4 class="font-extrabold text-slate-800 text-xs">👥 Thông tin bổ sung điền mẫu</h4>
+                <button type="button" onclick="saveExtraFieldsToRecord()" class="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-bold rounded text-[10px] cursor-pointer">
+                  💾 Lưu vào HS
+                </button>
+              </div>
+              <div class="space-y-2 text-[11px]">
+                <div class="grid grid-cols-2 gap-1.5">
+                  <div>
+                    <label class="block text-[10px] font-semibold text-slate-500">Người đồng sở hữu / Vợ-chồng</label>
+                    <input id="ext-co-owner" type="text" placeholder="VD: Nguyễn Thị B" class="w-full px-2 py-1.5 rounded border border-slate-300" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-semibold text-slate-500">CCCD đồng sở hữu</label>
+                    <input id="ext-co-cccd" type="text" placeholder="026..." class="w-full px-2 py-1.5 rounded border border-slate-300 font-mono" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <div>
+                    <label class="block text-[10px] font-semibold text-slate-500">Mối quan hệ</label>
+                    <input id="ext-relation" type="text" placeholder="VD: Vợ chồng / Cha con" class="w-full px-2 py-1.5 rounded border border-slate-300" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-semibold text-slate-500">Mục đích sử dụng</label>
+                    <input id="ext-purpose" type="text" placeholder="VD: Đất ở tại nông thôn (ONT)" class="w-full px-2 py-1.5 rounded border border-slate-300" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <div>
+                    <label class="block text-[10px] font-semibold text-slate-500">Số phát hành GCN</label>
+                    <input id="ext-gcn-serial" type="text" placeholder="VD: DB 123456" class="w-full px-2 py-1.5 rounded border border-slate-300 font-mono" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-semibold text-slate-500">Ngày cấp GCN</label>
+                    <input id="ext-gcn-date" type="text" placeholder="VD: 15/06/2020" class="w-full px-2 py-1.5 rounded border border-slate-300" />
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-500">Nguồn gốc sử dụng đất / Giá CN (nếu có)</label>
+                  <input id="ext-origin" type="text" placeholder="VD: Nhận chuyển nhượng đất được Nhà nước giao có thu tiền" class="w-full px-2 py-1.5 rounded border border-slate-300" />
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <input id="ext-north" type="text" placeholder="Giáp Bắc: ..." class="w-full px-2 py-1 rounded border border-slate-300" />
+                  <input id="ext-south" type="text" placeholder="Giáp Nam: ..." class="w-full px-2 py-1 rounded border border-slate-300" />
+                  <input id="ext-east" type="text" placeholder="Giáp Đông: ..." class="w-full px-2 py-1 rounded border border-slate-300" />
+                  <input id="ext-west" type="text" placeholder="Giáp Tây: ..." class="w-full px-2 py-1 rounded border border-slate-300" />
+                </div>
+                <button type="button" onclick="saveExtraFieldsToRecord(); loadTemplateContent();" class="w-full py-1.5 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-lg text-[11px] cursor-pointer">
+                  ✓ Điền ngay vào văn bản mẫu
+                </button>
+              </div>
+            </div>
+
             <!-- KHỐI TÍCH HỢP AI SOẠN THẢO & ĐIỀN THÔNG MINH -->
             <div class="bg-gradient-to-br from-indigo-50 to-teal-50 p-4 rounded-xl border border-indigo-200 shadow-sm space-y-2.5">
               <div class="font-extrabold text-indigo-950 text-xs flex items-center gap-1.5">
@@ -1076,9 +1154,15 @@
           <label class="block text-slate-600 font-semibold mb-0.5">Ghi chú trích xuất thêm (Số phát hành GCN, ngày cấp...)</label>
           <textarea id="ocr-res-note" rows="2" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300"></textarea>
         </div>
-        <div class="flex justify-end gap-2 pt-2">
+        <label class="flex items-start gap-2 p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 cursor-pointer select-none">
+          <input id="ocr-verify-checkbox" type="checkbox" checked class="mt-0.5 accent-emerald-600" />
+          <span class="text-[11px] text-emerald-900 leading-snug">
+            <b>Tôi đã kiểm tra &amp; xác thực thông tin kê khai từ OCR là chính xác</b> (Họ tên, số CCCD, số tờ/thửa, diện tích, địa chỉ).
+          </span>
+        </label>
+        <div class="flex justify-end gap-2 pt-1">
           <button type="button" onclick="document.getElementById('ocr-result-modal').classList.add('hidden')" class="px-3.5 py-2 bg-slate-100 rounded-lg font-semibold cursor-pointer">Hủy</button>
-          <button type="button" onclick="applyOcrResult()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold cursor-pointer">✓ Áp dụng vào hồ sơ</button>
+          <button type="button" onclick="applyOcrResult()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold cursor-pointer">✓ Xác thực &amp; Áp dụng vào hồ sơ</button>
         </div>
       </div>
     </div>

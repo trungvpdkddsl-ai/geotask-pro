@@ -1296,6 +1296,17 @@ function loadTemplateContent() {
   const recId = recSel ? recSel.value : '';
   const tpl = tplSel.value;
   const rec = state.records.find(r => r.id === recId) || state.records[0] || {};
+  refreshCustomTemplatesDropdown();
+  renderDocComponents();
+  fillExtraFieldsInputs(rec);
+  if (tpl && tpl.startsWith('custom:')) {
+    const cid = tpl.replace('custom:', '');
+    const found = getCustomTemplates().find(t => t.id === cid);
+    if (found) { area.innerHTML = found.html; return; }
+  }
+  const ex = rec.extra || {};
+  const coOwnerLine = ex.coOwner ? `<p><b>Người đồng sở hữu / Liên quan:</b> ${ex.coOwner}${ex.coCccd ? ' &nbsp;&nbsp; <b>CCCD:</b> ' + ex.coCccd : ''}${ex.relation ? ' &nbsp;&nbsp; <b>Quan hệ:</b> ' + ex.relation : ''}</p>` : '';
+  const gcnLine = (ex.gcnSerial || ex.gcnDate) ? `<p><b>Giấy chứng nhận đã cấp:</b> Số phát hành <b>${ex.gcnSerial || '....'}</b>${ex.gcnDate ? ', ngày cấp <b>' + ex.gcnDate + '</b>' : ''}.</p>` : '';
   const today = new Date();
   const d = String(today.getDate()).padStart(2, '0');
   const m = String(today.getMonth() + 1).padStart(2, '0');
@@ -1336,7 +1347,7 @@ function loadTemplateContent() {
       <p><b>1. Người sử dụng đất, chủ sở hữu tài sản gắn liền với đất:</b> ${owner}</p>
       <p><b>2. Giấy tờ nhân thân (CCCD/CMND):</b> ${cccd} &nbsp;&nbsp;&nbsp; <b>Số điện thoại:</b> ${phone}</p>
       <p><b>3. Địa chỉ liên hệ / Thường trú:</b> ${address}</p>
-      <p><b>4. Nội dung đăng ký biến động:</b> ${type}</p>
+      ${coOwnerLine}${gcnLine}<p><b>4. Nội dung đăng ký biến động:</b> ${type}</p>
       <p><b>5. Thông tin thửa đất đăng ký biến động:</b> Thửa đất số <b>${parcelNo}</b>, tờ bản đồ số <b>${sheetNo}</b>, diện tích <b>${areaM2} m²</b>, tại địa chỉ: ${address}.</p>
       <p><b>6. Giấy tờ nộp kèm theo đơn:</b> Bản gốc Giấy chứng nhận đã cấp; bản sao CCCD; hồ sơ kỹ thuật thửa đất (nếu có).</p>
       <p>Tôi xin cam đoan nội dung kê khai trên đơn là hoàn toàn đúng sự thật và chịu trách nhiệm trước pháp luật.</p>
@@ -1351,7 +1362,7 @@ function loadTemplateContent() {
       <p><b>3. Địa chỉ thường trú:</b> ${address}</p>
       <p><b>4. Thửa đất đề nghị đăng ký:</b> Thửa số <b>${parcelNo}</b>, tờ bản đồ số <b>${sheetNo}</b>, diện tích <b>${areaM2} m²</b>.</p>
       <p><b>5. Địa chỉ thửa đất:</b> ${address}</p>
-      <p><b>6. Nguồn gốc sử dụng đất:</b> ................................................................................................</p>
+      <p><b>6. Mục đích &amp; Nguồn gốc sử dụng đất:</b> ${ex.purpose || '....................'} — ${ex.origin || '..................................................'}</p>
       <p><b>7. Tình trạng tranh chấp:</b> Sử dụng ổn định, không có tranh chấp.</p>
       ${signRight}`;
   } else if (tpl === 'dinhchinh') {
@@ -1413,10 +1424,10 @@ function loadTemplateContent() {
       <p><b>2. Đơn vị / Cán bộ đo đạc:</b> ${assignee}</p>
       <p><b>3. Diện tích hiện trạng đo đạc:</b> <b>${areaM2} m²</b></p>
       <p><b>4. Mô tả ranh giới tiếp giáp:</b></p>
-      <p>- Phía Bắc giáp: ...........................................................</p>
-      <p>- Phía Nam giáp: ...........................................................</p>
-      <p>- Phía Đông giáp: ..........................................................</p>
-      <p>- Phía Tây giáp: ...........................................................</p>
+      <p>- Phía Bắc giáp: ${ex.north || '...........................................................'}</p>
+      <p>- Phía Nam giáp: ${ex.south || '...........................................................'}</p>
+      <p>- Phía Đông giáp: ${ex.east || '..........................................................'}</p>
+      <p>- Phía Tây giáp: ${ex.west || '...........................................................'}</p>
       <p>Các bên đã thống nhất ranh giới, mốc giới sử dụng ổn định, không có tranh chấp và cùng ký tên xác nhận dưới đây.</p>
       ${signRight}`;
   } else if (tpl === 'hopdong' || tpl === 'tangcho') {
@@ -1985,6 +1996,10 @@ function scanOcrFromDetail() {
 }
 
 async function applyOcrResult() {
+  const chk = document.getElementById('ocr-verify-checkbox');
+  if (chk && !chk.checked) {
+    return showToast('⚠️ Vui lòng tick xác nhận thông tin kê khai từ OCR là chuẩn xác trước khi áp dụng!');
+  }
   const owner = document.getElementById('ocr-res-owner').value.trim();
   const cccd = document.getElementById('ocr-res-cccd').value.trim();
   const address = document.getElementById('ocr-res-address').value.trim();
@@ -2038,4 +2053,187 @@ async function applyOcrResult() {
     showToast('✅ Đã cập nhật thông tin OCR vào hồ sơ!');
   }
   document.getElementById('ocr-result-modal').classList.add('hidden');
+}
+
+
+// =========================================================
+// QUẢN LÝ THÀNH PHẦN HỒ SƠ, MẪU TÙY CHỈNH & THÔNG TIN BỔ SUNG
+// =========================================================
+const DEFAULT_DOC_COMPONENTS = [
+  'Đơn đăng ký biến động / cấp GCN (bản chính)',
+  'Bản gốc Giấy chứng nhận (Sổ đỏ) đã cấp',
+  'Bản sao CCCD/CMND chủ sử dụng đất',
+  'Hồ sơ kỹ thuật thửa đất / Trích lục bản đồ',
+  'Biên bản xác định ranh giới, mốc giới thửa đất',
+  'Hợp đồng / Văn bản công chứng liên quan'
+];
+
+function getCustomTemplates() {
+  try { return JSON.parse(localStorage.getItem('geotask_custom_templates') || '[]'); }
+  catch (e) { return []; }
+}
+function saveCustomTemplates(list) {
+  localStorage.setItem('geotask_custom_templates', JSON.stringify(list));
+}
+function refreshCustomTemplatesDropdown() {
+  const sel = document.getElementById('editor-template-select');
+  if (!sel) return;
+  const oldGroup = document.getElementById('custom-tpl-optgroup');
+  if (oldGroup) oldGroup.remove();
+  const customs = getCustomTemplates();
+  if (customs.length === 0) return;
+  const grp = document.createElement('optgroup');
+  grp.id = 'custom-tpl-optgroup';
+  grp.label = 'V. Mẫu tùy chỉnh của bạn';
+  customs.forEach(t => {
+    const opt = document.createElement('option');
+    opt.value = 'custom:' + t.id;
+    opt.textContent = t.name;
+    grp.appendChild(opt);
+  });
+  sel.appendChild(grp);
+}
+function saveCurrentAsCustomTemplate() {
+  const name = prompt('Nhập tên mẫu hồ sơ mới để lưu vào kho:');
+  if (!name || !name.trim()) return;
+  const area = document.getElementById('a4-editor-area');
+  if (!area) return;
+  const list = getCustomTemplates();
+  const id = 'tpl_' + Date.now();
+  list.push({ id, name: name.trim(), html: area.innerHTML });
+  saveCustomTemplates(list);
+  refreshCustomTemplatesDropdown();
+  const sel = document.getElementById('editor-template-select');
+  if (sel) sel.value = 'custom:' + id;
+  showToast('💾 Đã lưu mẫu tùy chỉnh: ' + name.trim());
+}
+function deleteSelectedCustomTemplate() {
+  const sel = document.getElementById('editor-template-select');
+  if (!sel || !sel.value.startsWith('custom:')) {
+    return showToast('Chỉ có thể xóa các mẫu tùy chỉnh (nhóm V).');
+  }
+  const id = sel.value.replace('custom:', '');
+  const list = getCustomTemplates().filter(t => t.id !== id);
+  saveCustomTemplates(list);
+  refreshCustomTemplatesDropdown();
+  sel.value = 'mau11';
+  loadTemplateContent();
+  showToast('🗑️ Đã xóa mẫu tùy chỉnh.');
+}
+
+function getActiveEditorRecord() {
+  const recSel = document.getElementById('editor-record-select');
+  const recId = recSel ? recSel.value : '';
+  return state.records.find(r => r.id === recId) || state.records[0] || null;
+}
+
+function renderDocComponents() {
+  const box = document.getElementById('doc-components-list');
+  if (!box) return;
+  const rec = getActiveEditorRecord();
+  const items = (rec && Array.isArray(rec.docComponents) && rec.docComponents.length)
+    ? rec.docComponents
+    : DEFAULT_DOC_COMPONENTS.map(t => ({ text: t, checked: true }));
+  box.innerHTML = items.map((it, idx) => `
+    <div class="flex items-center justify-between gap-1.5 bg-slate-50 px-2 py-1 rounded border border-slate-200">
+      <label class="flex items-center gap-1.5 cursor-pointer flex-1 truncate">
+        <input type="checkbox" ${it.checked ? 'checked' : ''} onchange="toggleDocComponent(${idx})" class="accent-teal-700" />
+        <span class="truncate" title="${it.text}">${it.text}</span>
+      </label>
+      <button type="button" onclick="removeDocComponent(${idx})" class="text-rose-500 hover:text-rose-700 font-bold px-1 cursor-pointer" title="Bớt mục này">×</button>
+    </div>
+  `).join('');
+}
+
+async function persistDocComponents(items) {
+  const rec = getActiveEditorRecord();
+  if (!rec) return;
+  rec.docComponents = items;
+  await saveRecordToCloud(rec);
+}
+
+async function toggleDocComponent(idx) {
+  const rec = getActiveEditorRecord();
+  const items = (rec && Array.isArray(rec.docComponents) && rec.docComponents.length)
+    ? [...rec.docComponents]
+    : DEFAULT_DOC_COMPONENTS.map(t => ({ text: t, checked: true }));
+  if (items[idx]) items[idx].checked = !items[idx].checked;
+  await persistDocComponents(items);
+  renderDocComponents();
+}
+
+async function addDocComponent() {
+  const input = document.getElementById('doc-component-new');
+  const txt = input ? input.value.trim() : '';
+  if (!txt) return showToast('Vui lòng nhập tên thành phần hồ sơ cần thêm.');
+  const rec = getActiveEditorRecord();
+  const items = (rec && Array.isArray(rec.docComponents) && rec.docComponents.length)
+    ? [...rec.docComponents]
+    : DEFAULT_DOC_COMPONENTS.map(t => ({ text: t, checked: true }));
+  items.push({ text: txt, checked: true });
+  input.value = '';
+  await persistDocComponents(items);
+  renderDocComponents();
+  showToast('Đã thêm thành phần hồ sơ.');
+}
+
+async function removeDocComponent(idx) {
+  const rec = getActiveEditorRecord();
+  const items = (rec && Array.isArray(rec.docComponents) && rec.docComponents.length)
+    ? [...rec.docComponents]
+    : DEFAULT_DOC_COMPONENTS.map(t => ({ text: t, checked: true }));
+  items.splice(idx, 1);
+  await persistDocComponents(items);
+  renderDocComponents();
+}
+
+function insertSelectedAttachmentsToDoc() {
+  const rec = getActiveEditorRecord();
+  const items = (rec && Array.isArray(rec.docComponents) && rec.docComponents.length)
+    ? rec.docComponents
+    : DEFAULT_DOC_COMPONENTS.map(t => ({ text: t, checked: true }));
+  const checked = items.filter(i => i.checked);
+  if (checked.length === 0) return showToast('Chưa tích chọn thành phần hồ sơ nào.');
+  const area = document.getElementById('a4-editor-area');
+  if (!area) return;
+  const html = `<div style="margin-top:10px;"><b>Thành phần hồ sơ kèm theo:</b><ul style="margin:4px 0 0 18px;">${checked.map(i => `<li>${i.text}</li>`).join('')}</ul></div>`;
+  area.innerHTML += html;
+  showToast('Đã chèn danh sách thành phần hồ sơ vào trang A4.');
+}
+
+function fillExtraFieldsInputs(rec) {
+  const ex = (rec && rec.extra) || {};
+  const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+  setVal('ext-co-owner', ex.coOwner);
+  setVal('ext-co-cccd', ex.coCccd);
+  setVal('ext-relation', ex.relation);
+  setVal('ext-purpose', ex.purpose);
+  setVal('ext-gcn-serial', ex.gcnSerial);
+  setVal('ext-gcn-date', ex.gcnDate);
+  setVal('ext-origin', ex.origin);
+  setVal('ext-north', ex.north);
+  setVal('ext-south', ex.south);
+  setVal('ext-east', ex.east);
+  setVal('ext-west', ex.west);
+}
+
+async function saveExtraFieldsToRecord() {
+  const rec = getActiveEditorRecord();
+  if (!rec) return showToast('Chưa chọn hồ sơ.');
+  const getVal = id => (document.getElementById(id) ? document.getElementById(id).value.trim() : '');
+  rec.extra = {
+    coOwner: getVal('ext-co-owner'),
+    coCccd: getVal('ext-co-cccd'),
+    relation: getVal('ext-relation'),
+    purpose: getVal('ext-purpose'),
+    gcnSerial: getVal('ext-gcn-serial'),
+    gcnDate: getVal('ext-gcn-date'),
+    origin: getVal('ext-origin'),
+    north: getVal('ext-north'),
+    south: getVal('ext-south'),
+    east: getVal('ext-east'),
+    west: getVal('ext-west')
+  };
+  await saveRecordToCloud(rec);
+  showToast('💾 Đã lưu thông tin bổ sung vào hồ sơ ' + rec.code);
 }
