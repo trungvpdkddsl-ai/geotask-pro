@@ -2463,3 +2463,51 @@ document.addEventListener('DOMContentLoaded', () => {
     renderPinnedTodoBar();
   }, 200);
 });
+
+
+// =========================================================
+// BẢN VÁ AN TOÀN TUYỆT ĐỐI CHO THÊM VIỆC & HIỂN THỊ TỨC THÌ
+// =========================================================
+window.addTodoItem = function(e) {
+  try {
+    if (e && e.preventDefault) e.preventDefault();
+    const textEl = document.getElementById('todo-input-text');
+    const text = textEl ? textEl.value.trim() : '';
+    if (!text) {
+      showToast('Vui lòng nhập nội dung việc cần làm!');
+      if (textEl) textEl.focus();
+      return;
+    }
+    const priEl = document.getElementById('todo-input-priority');
+    const dueEl = document.getElementById('todo-input-due');
+    const pinEl = document.getElementById('todo-input-pin');
+    const priority = priEl ? priEl.value : 'high';
+    const dueDate = dueEl ? dueEl.value : '';
+    const pinned = pinEl ? !!pinEl.checked : true;
+
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem('geotask_todos_v1') || '[]'); } catch (err) { list = []; }
+    if (!Array.isArray(list)) list = [];
+
+    list.unshift({
+      id: 'td-' + Date.now(),
+      text: text,
+      priority: priority,
+      dueDate: dueDate,
+      pinned: pinned,
+      done: false,
+      createdAt: new Date().toLocaleString('vi-VN')
+    });
+
+    localStorage.setItem('geotask_todos_v1', JSON.stringify(list));
+    if (textEl) textEl.value = '';
+    if (dueEl) dueEl.value = '';
+    _todoBarHidden = false;
+
+    renderTodos();
+    renderPinnedTodoBar();
+    showToast(pinned ? '📌 Đã thêm & treo lên đầu tab Đang xử lý!' : '✓ Đã thêm việc cần làm!');
+  } catch (err) {
+    alert('Lỗi khi thêm việc: ' + (err && err.message ? err.message : err));
+  }
+};
