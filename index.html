@@ -125,27 +125,27 @@
 
         <!-- MENU TABS -->
         <nav class="flex flex-wrap items-center gap-1 text-xs font-semibold">
-          <button id="nav-records" onclick="switchMainTab('records')" class="tab-active px-3 py-2 rounded-lg transition cursor-pointer">
+          <span class="inline-flex items-center gap-0.5"><button id="nav-records" onclick="switchMainTab('records')" class="tab-active px-3 py-2 rounded-lg transition cursor-pointer">
             📋 Đang xử lý (<span id="nav-active-count">0</span>)
-          </button>
-          <button id="nav-completed" onclick="switchMainTab('completed')" class="text-slate-300 hover:bg-slate-800 px-3 py-2 rounded-lg transition cursor-pointer">
+          </button><button type="button" onclick="event.stopPropagation(); openTabInNewWindow('records')" title="Mở tab records ở cửa sổ mới" class="px-1.5 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 text-xs cursor-pointer">↗</button></span>
+          <span class="inline-flex items-center gap-0.5"><button id="nav-completed" onclick="switchMainTab('completed')" class="text-slate-300 hover:bg-slate-800 px-3 py-2 rounded-lg transition cursor-pointer">
             ✅ Đã hoàn thành (<span id="nav-completed-count">0</span>)
-          </button>
-          <button id="nav-editor" onclick="switchMainTab('editor')" class="text-slate-300 hover:bg-slate-800 px-3 py-2 rounded-lg transition cursor-pointer">
+          </button><button type="button" onclick="event.stopPropagation(); openTabInNewWindow('completed')" title="Mở tab completed ở cửa sổ mới" class="px-1.5 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 text-xs cursor-pointer">↗</button></span>
+          <span class="inline-flex items-center gap-0.5"><button id="nav-editor" onclick="switchMainTab('editor')" class="text-slate-300 hover:bg-slate-800 px-3 py-2 rounded-lg transition cursor-pointer">
             📄 Biểu mẫu 2024
-          </button>
-          <button id="nav-todos" onclick="switchMainTab('todos')" class="text-slate-300 hover:bg-slate-800 px-3 py-2 rounded-lg transition cursor-pointer">
+          </button><button type="button" onclick="event.stopPropagation(); openTabInNewWindow('editor')" title="Mở tab editor ở cửa sổ mới" class="px-1.5 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 text-xs cursor-pointer">↗</button></span>
+          <span class="inline-flex items-center gap-0.5"><button id="nav-todos" onclick="switchMainTab('todos')" class="text-slate-300 hover:bg-slate-800 px-3 py-2 rounded-lg transition cursor-pointer">
             📌 Việc cần làm (<span id="nav-todo-count">0</span>)
-          </button>
-          <button id="nav-cloud" onclick="switchMainTab('cloud')" class="text-slate-300 hover:bg-slate-800 px-3 py-2 rounded-lg transition cursor-pointer">
+          </button><button type="button" onclick="event.stopPropagation(); openTabInNewWindow('todos')" title="Mở tab todos ở cửa sổ mới" class="px-1.5 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 text-xs cursor-pointer">↗</button></span>
+          <span class="inline-flex items-center gap-0.5"><button id="nav-cloud" onclick="switchMainTab('cloud')" class="text-slate-300 hover:bg-slate-800 px-3 py-2 rounded-lg transition cursor-pointer">
             ☁️ Drive &amp; Đồng bộ
-          </button>
-          <button id="nav-audit" onclick="switchMainTab('audit')" class="admin-only hidden text-slate-300 hover:bg-slate-800 px-3 py-2 rounded-lg transition cursor-pointer">
+          </button><button type="button" onclick="event.stopPropagation(); openTabInNewWindow('cloud')" title="Mở tab cloud ở cửa sổ mới" class="px-1.5 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 text-xs cursor-pointer">↗</button></span>
+          <span class="inline-flex items-center gap-0.5"><button id="nav-audit" onclick="switchMainTab('audit')" class="admin-only hidden text-slate-300 hover:bg-slate-800 px-3 py-2 rounded-lg transition cursor-pointer">
             🕒 Nhật ký
-          </button>
-          <button id="nav-users" onclick="switchMainTab('users')" class="admin-only hidden text-slate-300 hover:bg-slate-800 px-3 py-2 rounded-lg transition cursor-pointer">
+          </button><button type="button" onclick="event.stopPropagation(); openTabInNewWindow('audit')" title="Mở tab audit ở cửa sổ mới" class="px-1.5 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 text-xs cursor-pointer">↗</button></span>
+          <span class="inline-flex items-center gap-0.5"><button id="nav-users" onclick="switchMainTab('users')" class="admin-only hidden text-slate-300 hover:bg-slate-800 px-3 py-2 rounded-lg transition cursor-pointer">
             👥 Nhân sự
-          </button>
+          </button><button type="button" onclick="event.stopPropagation(); openTabInNewWindow('users')" title="Mở tab users ở cửa sổ mới" class="px-1.5 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 text-xs cursor-pointer">↗</button></span>
         </nav>
 
         <!-- NÚT HÀNH ĐỘNG NHANH HEADER -->
@@ -1016,7 +1016,7 @@
                 <option value="Khẩn cấp">Khẩn cấp</option>
               </select>
               <input id="det-note-input" type="text" placeholder="Nhập nội dung ghi chú vướng mắc, hẹn khách..." class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300" />
-              <button type="button" onclick="addRecordNote()" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-lg cursor-pointer">Thêm</button>
+              <button type="button" onclick="addRecordNote()" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-lg cursor-pointer">Thêm</button><button type="button" onclick="addRecordNoteAsTodo()" title="Ghi thành việc cần làm & đẩy lên thanh đầu trang" class="px-2.5 py-1.5 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-lg cursor-pointer whitespace-nowrap">📌 Đẩy lên Việc cần làm</button>
             </div>
             <div id="det-notes-list" class="max-h-44 overflow-y-auto space-y-2 pt-1"></div>
           </div>
@@ -1275,8 +1275,8 @@
   <!-- TOAST THÔNG BÁO -->
   <div id="toast" class="fixed bottom-4 right-4 z-50 hidden bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2"></div>
 
-  <script src="data.js?v=20261223_v19"></script>
-  <script src="app.js?v=20261223_v19"></script>
+  <script src="data.js?v=20261223_v20"></script>
+  <script src="app.js?v=20261223_v20"></script>
 
 <script>
 (function() {
@@ -1515,5 +1515,92 @@
   paintStep4();
 })();
 </script>
+
+<script>
+(function() {
+  // Hỗ trợ mở tab ở cửa sổ mới qua tham số ?tab=...
+  window.openTabInNewWindow = function(tabName) {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', tabName);
+      window.open(url.toString(), '_blank', 'noopener,noreferrer');
+    } catch (_) {
+      window.open(window.location.pathname + '?tab=' + encodeURIComponent(tabName), '_blank');
+    }
+  };
+
+  // Tự chuyển sang tab được chỉ định trên URL khi mở cửa sổ mới
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const requestedTab = params.get('tab');
+    const validTabs = ['records', 'completed', 'editor', 'todos', 'cloud', 'audit', 'users'];
+    if (requestedTab && validTabs.includes(requestedTab) && typeof switchMainTab === 'function') {
+      setTimeout(function() {
+        if (typeof state !== 'undefined' && state.currentUser) {
+          switchMainTab(requestedTab);
+        }
+      }, 250);
+    }
+  } catch (_) {}
+
+  // Ghi chú trong hồ sơ -> lưu ghi chú + đẩy thành việc cần làm lên thanh đầu trang
+  window.addRecordNoteAsTodo = async function() {
+    if (typeof state === 'undefined' || !Array.isArray(state.records)) return;
+    const rec = state.records.find(r => r.id === state.activeDetailId);
+    if (!rec) return;
+    const tagEl = document.getElementById('det-note-tag');
+    const inpEl = document.getElementById('det-note-input');
+    const tag = tagEl ? tagEl.value : 'Nội nghiệp';
+    const rawText = inpEl ? inpEl.value.trim() : '';
+    if (!rawText) {
+      if (typeof showToast === 'function') showToast('Vui lòng nhập nội dung việc cần làm!');
+      if (inpEl) inpEl.focus();
+      return;
+    }
+
+    const todoLabel = '[' + (rec.code || 'HS') + (rec.owner ? ' - ' + rec.owner : '') + '] ' + rawText;
+    const priority = tag === 'Khẩn cấp' ? 'urgent' : (tag === 'Bổ sung giấy tờ' || tag === 'Tài chính' ? 'high' : 'normal');
+
+    rec.notes = rec.notes || [];
+    rec.notes.unshift({
+      id: 'n-' + Date.now(),
+      tag: tag,
+      text: '[Việc cần làm] ' + rawText,
+      author: (state.currentUser && state.currentUser.fullName) ? state.currentUser.fullName : 'Hệ thống',
+      time: (typeof nowTimeStr === 'function') ? nowTimeStr() : new Date().toLocaleString('vi-VN'),
+      pinned: true
+    });
+
+    // Đẩy vào localStorage geotask_todos_v1 (đã ghim lên thanh đầu trang)
+    const KEY = 'geotask_todos_v1';
+    let todos = [];
+    try {
+      const parsed = JSON.parse(localStorage.getItem(KEY) || '[]');
+      if (Array.isArray(parsed)) todos = parsed;
+    } catch (_) {}
+    todos.unshift({
+      id: 'td_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      text: todoLabel,
+      priority: priority,
+      dueDate: rec.dueDate || '',
+      pinned: true,
+      done: false,
+      createdAt: new Date().toLocaleString('vi-VN')
+    });
+    try { localStorage.setItem(KEY, JSON.stringify(todos)); } catch (_) {}
+
+    if (inpEl) inpEl.value = '';
+    if (typeof saveRecordToCloud === 'function') {
+      try { await saveRecordToCloud(rec); } catch (_) {}
+    }
+    if (typeof renderDetailModalContent === 'function') renderDetailModalContent(rec);
+    if (typeof renderRecords === 'function') renderRecords();
+    if (typeof window.renderTodos === 'function') window.renderTodos();
+    if (typeof window.renderPinnedTodoBar === 'function') window.renderPinnedTodoBar();
+    if (typeof showToast === 'function') showToast('📌 Đã ghi việc & đẩy lên thanh Việc cần làm đầu trang!');
+  };
+})();
+</script>
+
 </body>
 </html>
