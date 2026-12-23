@@ -394,7 +394,7 @@ function enterApp() {
 }
 
 function switchMainTab(tabName) {
-  const tabs = ['records', 'completed', 'editor', 'cloud', 'audit', 'users'];
+  const tabs = ['records', 'completed', 'editor', 'todos', 'cloud', 'audit', 'users'];
   tabs.forEach(t => {
     const sec = document.getElementById('tab-' + t);
     const nav = document.getElementById('nav-' + t);
@@ -2237,3 +2237,203 @@ async function saveExtraFieldsToRecord() {
   await saveRecordToCloud(rec);
   showToast('💾 Đã lưu thông tin bổ sung vào hồ sơ ' + rec.code);
 }
+
+
+// =========================================================
+// QUẢN LÝ TAB VIỆC CẦN LÀM & THANH TREO KHOA HỌC TRÊN ĐẦU
+// =========================================================
+let _todoFilter = 'all';
+let _todoBarHidden = false;
+
+function getTodos() {
+  try { return JSON.parse(localStorage.getItem('geotask_todos_v1') || '[]'); }
+  catch (e) { return []; }
+}
+function saveTodos(list) {
+  localStorage.setItem('geotask_todos_v1', JSON.stringify(list));
+  renderTodos();
+  renderPinnedTodoBar();
+}
+
+function addTodoItem(e) {
+  if (e) e.preventDefault();
+  const textEl = document.getElementById('todo-input-text');
+  const text = textEl ? textEl.value.trim() : '';
+  if (!text) return;
+  const priority = (document.getElementById('todo-input-priority') || {}).value || 'high';
+  const dueDate = (document.getElementById('todo-input-due') || {}).value || '';
+  const pinned = !!(document.getElementById('todo-input-pin') || {}).checked;
+
+  const list = getTodos();
+  list.unshift({
+    id: 'td-' + Date.now(),
+    text,
+    priority,
+    dueDate,
+    pinned,
+    done: false,
+    createdAt: new Date().toLocaleString('vi-VN')
+  });
+  textEl.value = '';
+  document.getElementById('todo-input-due').value = '';
+  _todoBarHidden = false;
+  saveTodos(list);
+  showToast(pinned ? '📌 Đã thêm & treo lên thanh đầu trang!' : '✓ Đã thêm việc cần làm!');
+}
+
+function toggleTodoDone(id) {
+  const list = getTodos();
+  const item = list.find(t => t.id === id);
+  if (!item) return;
+  item.done = !item.done;
+  saveTodos(list);
+}
+
+function toggleTodoPin(id) {
+  const list = getTodos();
+  const item = list.find(t => t.id === id);
+  if (!item) return;
+  item.pinned = !item.pinned;
+  _todoBarHidden = false;
+  saveTodos(list);
+}
+
+function deleteTodoItem(id) {
+  const list = getTodos().filter(t => t.id !== id);
+  saveTodos(list);
+}
+
+function clearDoneTodos() {
+  const list = getTodos().filter(t => !t.done);
+  saveTodos(list);
+  showToast('Đã xóa các việc đã hoàn thành.');
+}
+
+function setTodoFilter(f) {
+  _todoFilter = f;
+  ['all', 'pending', 'pinned', 'done'].forEach(k => {
+    const btn = document.getElementById('todo-f-' + k);
+    if (!btn) return;
+    btn.className = (k === f)
+      ? 'px-3 py-1 rounded-lg bg-slate-800 text-white font-bold cursor-pointer'
+      : 'px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer';
+  });
+  renderTodos();
+}
+
+function togglePinnedBarCollapse() {
+  _todoBarHidden = !_todoBarHidden;
+  renderPinnedTodoBar();
+}
+
+function priorityWeight(p) {
+  return p === 'urgent' ? 0 : (p === 'high' ? 1 : 2);
+}
+
+function sortTodosScientifically(list) {
+  return [...list].sort((a, b) => {
+    if (a.done !== b.done) return a.done ? 1 : -1;
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+    const pw = priorityWeight(a.priority) - priorityWeight(b.priority);
+    if (pw !== 0) return pw;
+    if (a.dueDate && b.dueDate) return a.dueDate.localeCompare(b.dueDate);
+    if (a.dueDate) return -1;
+    if (b.dueDate) return 1;
+    return 0;
+  });
+}
+
+function renderPinnedTodoBar() {
+  const bar = document.getElementById('pinned-todo-bar');
+  const chips = document.getElementById('pinned-todo-chips');
+  const navCount = document.getElementById('nav-todo-count');
+  const all = getTodos();
+  const pending = all.filter(t => !t.done);
+  if (navCount) navCount.textContent = pending.length;
+
+  const pinnedPending = sortTodosScientifically(pending.filter(t => t.pinned));
+  if (!bar || !chips) return;
+
+  if (pinnedPending.length === 0 || _todoBarHidden) {
+    bar.classList.add('hidden');
+    return;
+  }
+  bar.classList.remove('hidden');
+  chips.innerHTML = pinnedPending.map(t => {
+    const colorCls = t.priority === 'urgent'
+      ? 'bg-rose-100 border-rose-300 text-rose-900'
+      : (t.priority === 'high' ? 'bg-amber-100 border-amber-300 text-amber-950' : 'bg-white border-slate-300 text-slate-800');
+    const dot = t.priority === 'urgent' ? '🔴' : (t.priority === 'high' ? '🟡' : '🟢');
+    const dueTxt = t.dueDate ? ` <span class="opacity-70 font-normal">(${t.dueDate.slice(5).split('-').reverse().join('/')})</span>` : '';
+    return `<button type="button" onclick="toggleTodoDone('${t.id}')" title="Bấm để đánh dấu hoàn thành" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full border ${colorCls} font-semibold text-[11px] hover:opacity-80 cursor-pointer transition">
+      <span>${dot}</span>
+      <span>${t.text}${dueTxt}</span>
+    </button>`;
+  }).join('');
+}
+
+function renderTodos() {
+  const box = document.getElementById('todo-list-container');
+  if (!box) return;
+  const all = sortTodosScientifically(getTodos());
+  const urgentCount = all.filter(t => !t.done && t.priority === 'urgent').length;
+  const pendingCount = all.filter(t => !t.done).length;
+  const doneCount = all.filter(t => t.done).length;
+
+  const sUrg = document.getElementById('todo-stat-urgent');
+  const sPen = document.getElementById('todo-stat-pending');
+  const sDon = document.getElementById('todo-stat-done');
+  if (sUrg) sUrg.textContent = urgentCount;
+  if (sPen) sPen.textContent = pendingCount;
+  if (sDon) sDon.textContent = doneCount;
+
+  const filtered = all.filter(t => {
+    if (_todoFilter === 'pending') return !t.done;
+    if (_todoFilter === 'pinned') return t.pinned && !t.done;
+    if (_todoFilter === 'done') return t.done;
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    box.innerHTML = `<div class="text-center py-8 text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+      Chưa có việc cần làm nào trong mục này.
+    </div>`;
+    return;
+  }
+
+  box.innerHTML = filtered.map(t => {
+    const pBadge = t.priority === 'urgent'
+      ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold text-[10px]">🔴 Khẩn cấp</span>'
+      : (t.priority === 'high'
+        ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px]">🟡 Quan trọng</span>'
+        : '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">🟢 Bình thường</span>');
+    const dueBadge = t.dueDate
+      ? `<span class="text-[10px] font-semibold text-slate-500">⏰ Hạn: ${t.dueDate.split('-').reverse().join('/')}</span>`
+      : '';
+    return `<div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border ${t.done ? 'bg-slate-50 border-slate-200 opacity-65' : 'bg-white border-slate-200 shadow-sm'} text-xs">
+      <div class="flex items-center gap-2.5 flex-1 min-w-[200px]">
+        <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTodoDone('${t.id}')" class="w-4 h-4 accent-teal-700 cursor-pointer" />
+        <div>
+          <div class="font-semibold ${t.done ? 'line-through text-slate-400' : 'text-slate-800'}">${t.text}</div>
+          <div class="flex items-center gap-2 mt-1">${pBadge} ${dueBadge} <span class="text-[10px] text-slate-400">${t.createdAt || ''}</span></div>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button type="button" onclick="toggleTodoPin('${t.id}')" class="px-2.5 py-1 rounded-lg font-bold text-[11px] cursor-pointer ${t.pinned ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}" title="Ghim / Bỏ ghim lên thanh đầu trang">
+          📌 ${t.pinned ? 'Đang ghim' : 'Ghim'}
+        </button>
+        <button type="button" onclick="deleteTodoItem('${t.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[11px] cursor-pointer">
+          🗑️
+        </button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// Khởi chạy hiển thị thanh ghim & danh sách việc khi mở trang
+document.addEventListener('DOMContentLoaded', () => {
+  setTimeout(() => {
+    renderTodos();
+    renderPinnedTodoBar();
+  }, 200);
+});

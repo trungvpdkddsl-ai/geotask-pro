@@ -134,6 +134,9 @@
           <button id="nav-editor" onclick="switchMainTab('editor')" class="text-slate-300 hover:bg-slate-800 px-3 py-2 rounded-lg transition cursor-pointer">
             📄 Biểu mẫu 2024
           </button>
+          <button id="nav-todos" onclick="switchMainTab('todos')" class="text-slate-300 hover:bg-slate-800 px-3 py-2 rounded-lg transition cursor-pointer">
+            📌 Việc cần làm (<span id="nav-todo-count">0</span>)
+          </button>
           <button id="nav-cloud" onclick="switchMainTab('cloud')" class="text-slate-300 hover:bg-slate-800 px-3 py-2 rounded-lg transition cursor-pointer">
             ☁️ Drive &amp; Đồng bộ
           </button>
@@ -159,6 +162,26 @@
         </div>
       </div>
     </header>
+
+    <!-- THANH TREO VIỆC CẦN LÀM TỰ ĐỘNG TRÊN ĐẦU (KHOA HỌC, GỌN GÀNG) -->
+    <div id="pinned-todo-bar" class="hidden bg-amber-50/95 backdrop-blur border-b border-amber-200/90 sticky top-[56px] z-20 shadow-sm">
+      <div class="max-w-7xl mx-auto px-4 py-1.5 flex items-center justify-between gap-3 text-xs">
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar flex-1 py-0.5">
+          <span class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500 text-white font-bold text-[10px] shadow-sm">
+            📌 VIỆC CẦN LÀM
+          </span>
+          <div id="pinned-todo-chips" class="flex items-center gap-1.5"></div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" onclick="switchMainTab('todos')" class="px-2.5 py-1 bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold rounded-lg text-[10px] cursor-pointer">
+            Quản lý →
+          </button>
+          <button type="button" onclick="togglePinnedBarCollapse()" id="btn-collapse-todo-bar" class="px-1.5 py-1 text-amber-700 hover:bg-amber-200/60 rounded text-[11px] font-bold cursor-pointer" title="Thu gọn / Mở rộng thanh ghim">
+            ✕
+          </button>
+        </div>
+      </div>
+    </div>
 
     <!-- NỘI DUNG CHÍNH -->
     <main class="max-w-7xl w-full mx-auto px-4 py-5 flex-1 space-y-5">
@@ -592,6 +615,80 @@
           </div>
         </div>
         <div id="view-users-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </section>
+
+
+      <!-- ========================================================= -->
+      <!-- TAB: VIỆC CẦN LÀM & GHI CHÚ TREO ĐẦU THANH -->
+      <!-- ========================================================= -->
+      <section id="tab-todos" class="hidden space-y-4">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div>
+              <h2 class="text-base font-extrabold text-slate-800 flex items-center gap-2">
+                📌 Ghi chú &amp; Việc cần làm
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Các việc <b>chưa hoàn thành</b> được <b>ghim (📌)</b> sẽ tự động treo gọn gàng trên thanh đầu trang ở mọi màn hình.
+              </p>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <span class="px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 font-bold border border-rose-200">
+                Khẩn cấp: <span id="todo-stat-urgent">0</span>
+              </span>
+              <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 font-bold border border-amber-200">
+                Đang chờ: <span id="todo-stat-pending">0</span>
+              </span>
+              <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">
+                Đã xong: <span id="todo-stat-done">0</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Form thêm việc nhanh -->
+          <form id="todo-form" onsubmit="addTodoItem(event)" class="grid grid-cols-1 md:grid-cols-12 gap-2.5 text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+            <div class="md:col-span-5">
+              <input id="todo-input-text" type="text" required placeholder="Nhập việc cần làm / ghi chú nhắc nhở (VD: Gọi anh Tuấn bổ sung CCCD vợ)..." class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white font-medium focus:outline-none focus:border-teal-600" />
+            </div>
+            <div class="md:col-span-2">
+              <select id="todo-input-priority" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white font-semibold">
+                <option value="urgent">🔴 Khẩn cấp</option>
+                <option value="high" selected>🟡 Quan trọng</option>
+                <option value="normal">🟢 Bình thường</option>
+              </select>
+            </div>
+            <div class="md:col-span-2">
+              <input id="todo-input-due" type="date" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white" title="Hạn hoàn thành (tùy chọn)" />
+            </div>
+            <div class="md:col-span-1 flex items-center justify-center">
+              <label class="inline-flex items-center gap-1 cursor-pointer select-none font-semibold text-slate-700" title="Tự động treo lên thanh đầu trang">
+                <input id="todo-input-pin" type="checkbox" checked class="accent-amber-500 w-4 h-4" />
+                📌 Ghim
+              </label>
+            </div>
+            <div class="md:col-span-2">
+              <button type="submit" class="w-full py-2 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-lg shadow-sm cursor-pointer">
+                + Thêm việc
+              </button>
+            </div>
+          </form>
+
+          <!-- Bộ lọc -->
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="setTodoFilter('all')" id="todo-f-all" class="px-3 py-1 rounded-lg bg-slate-800 text-white font-bold cursor-pointer">Tất cả</button>
+              <button type="button" onclick="setTodoFilter('pending')" id="todo-f-pending" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer">Chưa xong</button>
+              <button type="button" onclick="setTodoFilter('pinned')" id="todo-f-pinned" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer">📌 Đang ghim</button>
+              <button type="button" onclick="setTodoFilter('done')" id="todo-f-done" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer">Đã xong</button>
+            </div>
+            <button type="button" onclick="clearDoneTodos()" class="px-2.5 py-1 text-rose-600 hover:bg-rose-50 rounded-lg font-semibold cursor-pointer">
+              🗑️ Xóa các việc đã xong
+            </button>
+          </div>
+
+          <!-- Danh sách việc cần làm -->
+          <div id="todo-list-container" class="space-y-2"></div>
+        </div>
       </section>
 
     </main>
