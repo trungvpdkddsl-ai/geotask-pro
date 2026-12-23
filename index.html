@@ -191,6 +191,20 @@
       <!-- ========================================================= -->
       <section id="tab-records" class="space-y-4">
 
+        <!-- KHỐI TREO VIỆC CẦN LÀM NGAY TRONG MÀN HÌNH ĐANG XỬ LÝ -->
+        <div id="records-pinned-todos-box" class="hidden bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 shadow-sm space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-xs font-extrabold text-amber-950">
+              <span class="px-2 py-0.5 rounded-full bg-amber-500 text-white text-[10px]">📌 CẦN LÀM NGAY</span>
+              <span>Danh sách việc đang ghim</span>
+            </div>
+            <button type="button" onclick="switchMainTab('todos')" class="px-2.5 py-1 bg-amber-200/80 hover:bg-amber-300 text-amber-950 rounded-lg font-bold text-[11px] cursor-pointer">
+              + Thêm / Quản lý việc →
+            </button>
+          </div>
+          <div id="records-pinned-todos-list" class="flex flex-wrap gap-2"></div>
+        </div>
+
         <!-- BANNER CẢNH BÁO HẠN -->
         <div id="urgent-banner" class="hidden bg-gradient-to-r from-rose-600 to-amber-600 text-white px-4 py-3 rounded-xl shadow flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex items-center gap-2">
@@ -667,7 +681,7 @@
               </label>
             </div>
             <div class="md:col-span-2">
-              <button type="submit" class="w-full py-2 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-lg shadow-sm cursor-pointer">
+              <button type="button" onclick="addTodoItem()" class="w-full py-2 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-lg shadow-sm cursor-pointer">
                 + Thêm việc
               </button>
             </div>

@@ -2275,7 +2275,7 @@ function addTodoItem(e) {
     createdAt: new Date().toLocaleString('vi-VN')
   });
   textEl.value = '';
-  document.getElementById('todo-input-due').value = '';
+  const dueEl = document.getElementById('todo-input-due'); if (dueEl) dueEl.value = '';
   _todoBarHidden = false;
   saveTodos(list);
   showToast(pinned ? '📌 Đã thêm & treo lên thanh đầu trang!' : '✓ Đã thêm việc cần làm!');
@@ -2346,14 +2346,40 @@ function sortTodosScientifically(list) {
 function renderPinnedTodoBar() {
   const bar = document.getElementById('pinned-todo-bar');
   const chips = document.getElementById('pinned-todo-chips');
+  const recBox = document.getElementById('records-pinned-todos-box');
+  const recList = document.getElementById('records-pinned-todos-list');
   const navCount = document.getElementById('nav-todo-count');
+
   const all = getTodos();
   const pending = all.filter(t => !t.done);
   if (navCount) navCount.textContent = pending.length;
 
   const pinnedPending = sortTodosScientifically(pending.filter(t => t.pinned));
-  if (!bar || !chips) return;
 
+  // 1) Cập nhật khối ghim NGAY TRONG màn hình "Đang xử lý"
+  if (recBox && recList) {
+    if (pinnedPending.length === 0) {
+      recBox.classList.add('hidden');
+      recList.innerHTML = '';
+    } else {
+      recBox.classList.remove('hidden');
+      recList.innerHTML = pinnedPending.map(t => {
+        const cls = t.priority === 'urgent'
+          ? 'bg-rose-100 border-rose-300 text-rose-900'
+          : (t.priority === 'high' ? 'bg-white border-amber-300 text-amber-950' : 'bg-white border-emerald-300 text-emerald-900');
+        const dot = t.priority === 'urgent' ? '🔴' : (t.priority === 'high' ? '🟡' : '🟢');
+        const dueTxt = t.dueDate ? ` <span class="text-[10px] opacity-75">(${t.dueDate.split('-').reverse().join('/')})</span>` : '';
+        return `<div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border ${cls} text-xs font-semibold shadow-sm">
+          <span>${dot}</span>
+          <span>${t.text}${dueTxt}</span>
+          <button type="button" onclick="toggleTodoDone('${t.id}')" class="ml-1 px-1.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer" title="Đánh dấu đã xong">✓ Xong</button>
+        </div>`;
+      }).join('');
+    }
+  }
+
+  // 2) Cập nhật thanh ghim mảnh trên đầu trang
+  if (!bar || !chips) return;
   if (pinnedPending.length === 0 || _todoBarHidden) {
     bar.classList.add('hidden');
     return;
