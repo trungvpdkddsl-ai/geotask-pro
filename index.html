@@ -1275,8 +1275,8 @@
   <!-- TOAST THÔNG BÁO -->
   <div id="toast" class="fixed bottom-4 right-4 z-50 hidden bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2"></div>
 
-  <script src="data.js?v=20261223_v16"></script>
-  <script src="app.js?v=20261223_v16"></script>
+  <script src="data.js?v=20261223_v17"></script>
+  <script src="app.js?v=20261223_v17"></script>
 
 <script>
 (function() {
@@ -1601,78 +1601,93 @@
 </script>
 
 
+
+
+
 <script>
 (function() {
+  function getSessionKey() {
+    return (typeof STORAGE_KEYS !== 'undefined' && STORAGE_KEYS.SESSION) ? STORAGE_KEYS.SESSION : 'geotask_pro_v3_session';
+  }
+  function getUsersKey() {
+    return (typeof STORAGE_KEYS !== 'undefined' && STORAGE_KEYS.USERS) ? STORAGE_KEYS.USERS : 'geotask_pro_v3_users';
+  }
   function fallbackUsers() {
+    if (typeof DEFAULT_USERS !== 'undefined' && Array.isArray(DEFAULT_USERS)) return DEFAULT_USERS;
     return [
-      { username: 'trung', password: '123456', fullName: 'Lê Quang Trung', role: 'admin' },
-      { username: 'ducnam', password: '123456', fullName: 'Đức Nam', role: 'ngoai_nghiep' },
-      { username: 'cuong', password: '123456', fullName: 'Mạnh Cường', role: 'ngoai_nghiep' },
-      { username: 'thao', password: '123456', fullName: 'Phương Thảo', role: 'noi_nghiep' },
-      { username: 'hanh', password: '123456', fullName: 'Mỹ Hạnh', role: 'noi_nghiep' },
-      { username: 'huong', password: '123456', fullName: 'Thu Hương', role: 'noi_nghiep' },
-      { username: 'ctv_minh', password: '123456', fullName: 'CTV Hoàng Minh', role: 'ctv' }
+      { username: 'trung', password: '123456', fullName: 'Lê Quang Trung', role: 'admin', status: 'active' }
     ];
+  }
+  function handleLoginFallback(ev) {
+    const form = document.getElementById('login-form');
+    if (!form) return;
+    if (ev && ev.type === 'submit') ev.preventDefault();
+
+    const uInp = document.getElementById('login-username');
+    const pInp = document.getElementById('login-password');
+    const errEl = document.getElementById('login-error');
+    const uName = (uInp ? uInp.value : '').trim().toLowerCase();
+    const pass = pInp ? pInp.value : '';
+    const remember = document.getElementById('login-remember') ? document.getElementById('login-remember').checked : true;
+
+    let pool = [];
+    try {
+      if (typeof state !== 'undefined' && Array.isArray(state.users) && state.users.length) pool = state.users;
+    } catch (_) {}
+    if (!pool.length) {
+      try {
+        const cached = JSON.parse(localStorage.getItem(getUsersKey()) || '[]');
+        if (Array.isArray(cached) && cached.length) pool = cached;
+      } catch (_) {}
+    }
+    if (!pool.length) pool = fallbackUsers();
+
+    const user = pool.find(u => String(u.username || '').toLowerCase() === uName && String(u.password || '') === pass);
+    if (!user) {
+      if (errEl) {
+        errEl.textContent = 'Sai tên đăng nhập hoặc mật khẩu.';
+        errEl.classList.remove('hidden');
+      }
+      return;
+    }
+    if (user.status === 'locked') {
+      if (errEl) {
+        errEl.textContent = 'Tài khoản này đang bị tạm khóa. Vui lòng liên hệ Quản lý hệ thống!';
+        errEl.classList.remove('hidden');
+      }
+      return;
+    }
+    if (errEl) errEl.classList.add('hidden');
+
+    try {
+      if (typeof state !== 'undefined') state.currentUser = user;
+      if (remember) {
+        localStorage.setItem(getSessionKey(), JSON.stringify({ username: user.username }));
+      } else {
+        localStorage.removeItem(getSessionKey());
+      }
+    } catch (_) {}
+
+    if (typeof enterApp === 'function') {
+      try { enterApp(); return; } catch (_) {}
+    }
+    const loginScreen = document.getElementById('login-screen');
+    const appShell = document.getElementById('app-shell');
+    if (loginScreen) loginScreen.classList.add('hidden');
+    if (appShell) appShell.classList.remove('hidden');
+    const nameEl = document.getElementById('current-user-name');
+    if (nameEl) nameEl.textContent = user.fullName || user.username;
   }
 
   document.addEventListener('submit', function(e) {
-    if (!e.target || e.target.id !== 'login-form') return;
-    // Let app.js handle first; if after 120ms still on login-screen, run safe fallback
-    setTimeout(function() {
-      const loginScreen = document.getElementById('login-screen');
-      const appShell = document.getElementById('app-shell');
-      if (!loginScreen || loginScreen.classList.contains('hidden')) return;
-
-      const uInp = document.getElementById('login-username');
-      const pInp = document.getElementById('login-password');
-      const errEl = document.getElementById('login-error');
-      const uName = (uInp ? uInp.value : '').trim().toLowerCase();
-      const pass = pInp ? pInp.value : '';
-
-      let pool = [];
-      try {
-        if (typeof state !== 'undefined' && Array.isArray(state.users) && state.users.length) {
-          pool = state.users;
+    if (e.target && e.target.id === 'login-form') {
+      setTimeout(function() {
+        const loginScreen = document.getElementById('login-screen');
+        if (loginScreen && !loginScreen.classList.contains('hidden')) {
+          handleLoginFallback(e);
         }
-      } catch (_) {}
-      if (!pool.length) {
-        try {
-          const cached = JSON.parse(localStorage.getItem('geotask_pro_v3_users') || '[]');
-          if (Array.isArray(cached) && cached.length) pool = cached;
-        } catch (_) {}
-      }
-      if (!pool.length) pool = fallbackUsers();
-
-      const found = pool.find(u => String(u.username || '').toLowerCase() === uName && String(u.password || '') === pass);
-      if (!found) {
-        if (errEl) {
-          errEl.textContent = 'Sai tên đăng nhập hoặc mật khẩu.';
-          errEl.classList.remove('hidden');
-        }
-        return;
-      }
-      if (found.status === 'locked') {
-        if (errEl) {
-          errEl.textContent = 'Tài khoản này đang bị tạm khóa.';
-          errEl.classList.remove('hidden');
-        }
-        return;
-      }
-
-      try {
-        localStorage.setItem('geotask_pro_v3_session', JSON.stringify({ username: found.username }));
-        if (typeof state !== 'undefined') state.currentUser = found;
-        if (typeof enterApp === 'function') {
-          enterApp();
-          return;
-        }
-      } catch (_) {}
-
-      loginScreen.classList.add('hidden');
-      if (appShell) appShell.classList.remove('hidden');
-      const nameEl = document.getElementById('current-user-name');
-      if (nameEl) nameEl.textContent = found.fullName || found.username;
-    }, 120);
+      }, 150);
+    }
   }, false);
 })();
 </script>
