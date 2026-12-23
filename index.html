@@ -1132,44 +1132,7 @@
           </div>
         </div>
         
-          <div id="sa-step4-box" class="hidden space-y-3 p-3.5 rounded-xl bg-sky-50 border border-sky-200 text-xs">
-            <div class="flex items-center justify-between">
-              <span class="font-extrabold text-sky-900">🏛️ Thông tin nộp Một cửa / VPĐKĐĐ (Bước 4)</span>
-              <span class="px-2 py-0.5 rounded-full bg-sky-600 text-white text-[10px] font-bold step4-badge-pulse">ĐÃ NỘP MỘT CỬA</span>
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Mã hồ sơ tiếp nhận / mã tra cứu</label>
-              <input id="sa-receipt-code" type="text" placeholder="VD: H01.26-261223-0045 hoặc mã phiếu hẹn..." class="w-full px-3 py-2 rounded-lg border border-sky-300 bg-white font-mono focus:outline-none focus:border-sky-600" />
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Ngày hẹn trả trên phiếu hẹn (tự động gia hạn hạn hồ sơ)</label>
-              <input id="sa-receipt-due-date" type="date" class="w-full px-3 py-2 rounded-lg border border-sky-300 bg-white focus:outline-none focus:border-sky-600" />
-            </div>
-          </div>
-
-          <div class="flex justify-end gap-2 pt-2">
-          <button type="button" onclick="document.getElementById('edit-user-modal').classList.add('hidden')" class="px-3.5 py-2 bg-slate-100 rounded-lg font-semibold cursor-pointer">Hủy</button>
-          <button type="submit" class="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white rounded-lg font-bold cursor-pointer">💾 Lưu thay đổi</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- MODAL: HỒ SƠ CÁ NHÂN & ĐỔI MẬT KHẨU -->
-  <div id="my-profile-modal" onclick="if(event.target===this) this.classList.add('hidden')" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4 text-xs">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
-        <h3 class="text-sm font-bold text-slate-800">👤 Hồ sơ cá nhân &amp; Đổi mật khẩu</h3>
-        <button type="button" onclick="document.getElementById('my-profile-modal').classList.add('hidden')" class="px-2.5 py-1 bg-slate-100 hover:bg-rose-600 hover:text-white rounded-lg font-bold cursor-pointer">✕ Đóng</button>
-      </div>
-      <form id="my-profile-form" class="space-y-3">
-        <div class="bg-teal-50/70 p-3 rounded-xl border border-teal-200 flex items-center gap-3">
-          <div id="my-prof-avatar" class="w-10 h-10 rounded-full bg-teal-700 text-white font-extrabold flex items-center justify-center text-sm shrink-0">GT</div>
-          <div>
-            <div id="my-prof-name-display" class="font-bold text-slate-900 text-sm">---</div>
-            <div id="my-prof-meta" class="text-[11px] text-teal-800 font-mono">---</div>
-          </div>
-        </div>
+          
         <div>
           <label class="block font-semibold text-slate-700 mb-1">Họ và tên hiển thị *</label>
           <input id="my-prof-fullname" type="text" required class="w-full px-3 py-2 rounded-lg border border-slate-300" />
@@ -1224,6 +1187,20 @@
         <div>
           <label class="block font-semibold text-slate-700 mb-1">Ghi chú bàn giao (tùy chọn)</label>
           <textarea id="sa-note" rows="2" placeholder="VD: Đã đo xong ngoại nghiệp, nhờ bạn biên tập bản đồ..." class="w-full px-3 py-2 rounded-lg border border-slate-300"></textarea>
+        </div>
+        <div id="sa-step4-box" class="hidden space-y-3 p-3.5 rounded-xl bg-sky-50 border-2 border-sky-300 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-sky-950">🏛️ Thông tin nộp Một cửa / VPĐKĐĐ (Bước 4)</span>
+            <span class="px-2 py-0.5 rounded-full bg-sky-600 text-white text-[10px] font-bold step4-badge-pulse">ĐÃ NỘP MỘT CỬA</span>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Mã hồ sơ tiếp nhận / mã tra cứu</label>
+            <input id="sa-receipt-code" type="text" placeholder="VD: H01.26-261223-0045 hoặc mã phiếu hẹn..." class="w-full px-3 py-2 rounded-lg border border-sky-300 bg-white font-mono focus:outline-none focus:border-sky-600" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Ngày hẹn trả trên phiếu hẹn (tự động gia hạn hạn hồ sơ)</label>
+            <input id="sa-receipt-due-date" type="date" class="w-full px-3 py-2 rounded-lg border border-sky-300 bg-white focus:outline-none focus:border-sky-600" />
+          </div>
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="document.getElementById('stage-assign-modal').classList.add('hidden')" class="px-3.5 py-2 bg-slate-100 rounded-lg font-semibold cursor-pointer">Hủy</button>
@@ -1298,8 +1275,8 @@
   <!-- TOAST THÔNG BÁO -->
   <div id="toast" class="fixed bottom-4 right-4 z-50 hidden bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2"></div>
 
-  <script src="data.js?v=20261223_v14"></script>
-  <script src="app.js?v=20261223_v14"></script>
+  <script src="data.js?v=20261223_v15"></script>
+  <script src="app.js?v=20261223_v15"></script>
 
 <script>
 (function() {
@@ -1493,6 +1470,133 @@
     paint();
   }
   setTimeout(paint, 400);
+})();
+</script>
+
+
+<script>
+(function() {
+  function isStep4Stage(s) {
+    return typeof s === 'string' && s.trim().startsWith('4.');
+  }
+
+  function showStep4BoxIfNeeded() {
+    const stageEl = document.getElementById('sa-target-stage');
+    const lblEl = document.getElementById('sa-stage-label');
+    const box = document.getElementById('sa-step4-box');
+    const stageVal = (stageEl && stageEl.value) || (lblEl && lblEl.textContent) || '';
+    const active = isStep4Stage(stageVal);
+    if (!box) return;
+    box.classList.toggle('hidden', !active);
+
+    if (active && typeof state !== 'undefined' && Array.isArray(state.records)) {
+      const rec = state.records.find(r => r.id === state.activeDetailId);
+      const codeInp = document.getElementById('sa-receipt-code');
+      const dueInp = document.getElementById('sa-receipt-due-date');
+      if (rec) {
+        if (codeInp && !codeInp.dataset.dirty) codeInp.value = rec.receiptCode || '';
+        if (dueInp && !dueInp.dataset.dirty) dueInp.value = rec.receiptDueDate || rec.dueDate || '';
+      }
+    }
+  }
+
+  // Watch stage-assign-modal visibility changes
+  const modal = document.getElementById('stage-assign-modal');
+  if (modal && typeof MutationObserver !== 'undefined') {
+    new MutationObserver(() => {
+      if (!modal.classList.contains('hidden')) {
+        const codeInp = document.getElementById('sa-receipt-code');
+        const dueInp = document.getElementById('sa-receipt-due-date');
+        if (codeInp) delete codeInp.dataset.dirty;
+        if (dueInp) delete dueInp.dataset.dirty;
+        showStep4BoxIfNeeded();
+      }
+    }).observe(modal, { attributes: true, attributeFilter: ['class'] });
+  }
+
+  document.addEventListener('input', function(e) {
+    if (!e.target) return;
+    if (e.target.id === 'sa-receipt-code' || e.target.id === 'sa-receipt-due-date') {
+      e.target.dataset.dirty = '1';
+    }
+  }, true);
+
+  // Persist receiptCode & extend dueDate on stage-assign-form submit (capture)
+  document.addEventListener('submit', function(e) {
+    if (!e.target || e.target.id !== 'stage-assign-form') return;
+    const stageEl = document.getElementById('sa-target-stage');
+    const newStage = stageEl ? stageEl.value : '';
+    if (!isStep4Stage(newStage)) return;
+
+    const codeInp = document.getElementById('sa-receipt-code');
+    const dueInp = document.getElementById('sa-receipt-due-date');
+    const receiptCode = codeInp ? codeInp.value.trim() : '';
+    const receiptDueDate = dueInp ? dueInp.value : '';
+
+    if (typeof state !== 'undefined' && Array.isArray(state.records)) {
+      const rec = state.records.find(r => r.id === state.activeDetailId);
+      if (rec) {
+        if (receiptCode) rec.receiptCode = receiptCode;
+        if (receiptDueDate) {
+          rec.receiptDueDate = receiptDueDate;
+          rec.dueDate = receiptDueDate;
+          rec.history = rec.history || [];
+          rec.history.unshift({
+            time: (typeof nowTimeStr === 'function') ? nowTimeStr() : new Date().toLocaleString('vi-VN'),
+            user: (state.currentUser && state.currentUser.fullName) ? state.currentUser.fullName : 'Hệ thống',
+            action: 'Tự động gia hạn hạn hồ sơ theo phiếu hẹn: ' + receiptDueDate.split('-').reverse().join('/') + (receiptCode ? ' (Mã nộp: ' + receiptCode + ')' : '')
+          });
+        }
+        if (typeof saveRecordToCloud === 'function') {
+          saveRecordToCloud(rec);
+        }
+      }
+    }
+    setTimeout(paintStep4Badges, 200);
+    setTimeout(paintStep4Badges, 800);
+  }, true);
+
+  function paintStep4Badges() {
+    if (typeof state === 'undefined' || !Array.isArray(state.records)) return;
+    const byId = new Map(state.records.map(r => [r.id, r]));
+
+    document.querySelectorAll('#records-tbody tr[onclick]').forEach(tr => {
+      const m = (tr.getAttribute('onclick') || '').match(/openDetailModal\('([^']+)'\)/);
+      if (!m) return;
+      const rec = byId.get(m[1]);
+      if (!rec) return;
+      const step4 = isStep4Stage(rec.stage);
+      tr.classList.toggle('record-step4-glow', step4);
+
+      const cell = tr.cells && tr.cells[0];
+      if (!cell) return;
+      let chip = cell.querySelector('.step4-receipt-chip');
+      if (rec.receiptCode || step4) {
+        if (!chip) {
+          chip = document.createElement('div');
+          chip.className = 'step4-receipt-chip mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-100 text-sky-900 border border-sky-300 text-[10px] font-mono font-bold step4-badge-pulse';
+          cell.appendChild(chip);
+        }
+        chip.textContent = rec.receiptCode ? ('🏛️ Mã nộp: ' + rec.receiptCode) : '🏛️ Đã nộp Một cửa';
+      } else if (chip) {
+        chip.remove();
+      }
+    });
+
+    document.querySelectorAll('#view-timeline-container [onclick]').forEach(card => {
+      const m = (card.getAttribute('onclick') || '').match(/openDetailModal\('([^']+)'\)/);
+      if (!m) return;
+      const rec = byId.get(m[1]);
+      if (!rec) return;
+      card.classList.toggle('record-card-step4', isStep4Stage(rec.stage));
+    });
+  }
+
+  const tbody = document.getElementById('records-tbody');
+  if (tbody && typeof MutationObserver !== 'undefined') {
+    new MutationObserver(() => paintStep4Badges()).observe(tbody, { childList: true, subtree: true });
+  }
+  setInterval(paintStep4Badges, 2000);
 })();
 </script>
 
