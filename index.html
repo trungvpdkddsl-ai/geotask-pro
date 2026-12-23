@@ -1275,8 +1275,8 @@
   <!-- TOAST THÔNG BÁO -->
   <div id="toast" class="fixed bottom-4 right-4 z-50 hidden bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2"></div>
 
-  <script src="data.js?v=20261223_v15"></script>
-  <script src="app.js?v=20261223_v15"></script>
+  <script src="data.js?v=20261223_v16"></script>
+  <script src="app.js?v=20261223_v16"></script>
 
 <script>
 (function() {
@@ -1597,6 +1597,83 @@
     new MutationObserver(() => paintStep4Badges()).observe(tbody, { childList: true, subtree: true });
   }
   setInterval(paintStep4Badges, 2000);
+})();
+</script>
+
+
+<script>
+(function() {
+  function fallbackUsers() {
+    return [
+      { username: 'trung', password: '123456', fullName: 'Lê Quang Trung', role: 'admin' },
+      { username: 'ducnam', password: '123456', fullName: 'Đức Nam', role: 'ngoai_nghiep' },
+      { username: 'cuong', password: '123456', fullName: 'Mạnh Cường', role: 'ngoai_nghiep' },
+      { username: 'thao', password: '123456', fullName: 'Phương Thảo', role: 'noi_nghiep' },
+      { username: 'hanh', password: '123456', fullName: 'Mỹ Hạnh', role: 'noi_nghiep' },
+      { username: 'huong', password: '123456', fullName: 'Thu Hương', role: 'noi_nghiep' },
+      { username: 'ctv_minh', password: '123456', fullName: 'CTV Hoàng Minh', role: 'ctv' }
+    ];
+  }
+
+  document.addEventListener('submit', function(e) {
+    if (!e.target || e.target.id !== 'login-form') return;
+    // Let app.js handle first; if after 120ms still on login-screen, run safe fallback
+    setTimeout(function() {
+      const loginScreen = document.getElementById('login-screen');
+      const appShell = document.getElementById('app-shell');
+      if (!loginScreen || loginScreen.classList.contains('hidden')) return;
+
+      const uInp = document.getElementById('login-username');
+      const pInp = document.getElementById('login-password');
+      const errEl = document.getElementById('login-error');
+      const uName = (uInp ? uInp.value : '').trim().toLowerCase();
+      const pass = pInp ? pInp.value : '';
+
+      let pool = [];
+      try {
+        if (typeof state !== 'undefined' && Array.isArray(state.users) && state.users.length) {
+          pool = state.users;
+        }
+      } catch (_) {}
+      if (!pool.length) {
+        try {
+          const cached = JSON.parse(localStorage.getItem('geotask_pro_v3_users') || '[]');
+          if (Array.isArray(cached) && cached.length) pool = cached;
+        } catch (_) {}
+      }
+      if (!pool.length) pool = fallbackUsers();
+
+      const found = pool.find(u => String(u.username || '').toLowerCase() === uName && String(u.password || '') === pass);
+      if (!found) {
+        if (errEl) {
+          errEl.textContent = 'Sai tên đăng nhập hoặc mật khẩu.';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+      if (found.status === 'locked') {
+        if (errEl) {
+          errEl.textContent = 'Tài khoản này đang bị tạm khóa.';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+
+      try {
+        localStorage.setItem('geotask_pro_v3_session', JSON.stringify({ username: found.username }));
+        if (typeof state !== 'undefined') state.currentUser = found;
+        if (typeof enterApp === 'function') {
+          enterApp();
+          return;
+        }
+      } catch (_) {}
+
+      loginScreen.classList.add('hidden');
+      if (appShell) appShell.classList.remove('hidden');
+      const nameEl = document.getElementById('current-user-name');
+      if (nameEl) nameEl.textContent = found.fullName || found.username;
+    }, 120);
+  }, false);
 })();
 </script>
 
