@@ -2511,3 +2511,109 @@ window.addTodoItem = function(e) {
     alert('Lỗi khi thêm việc: ' + (err && err.message ? err.message : err));
   }
 };
+
+
+// =========================================================
+// PATCH v1.1: ĐẢM BẢO TAB VIỆC CẦN LÀM & THANH GHIM HOẠT ĐỘNG 100%
+// =========================================================
+(function() {
+  function safeShowToast(msg) {
+    try {
+      if (typeof showToast === 'function') { showToast(msg); return; }
+    } catch (_) {}
+    const el = document.getElementById('toast');
+    if (el) {
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+  }
+
+  function readTodosSafe() {
+    try {
+      const raw = localStorage.getItem('geotask_todos_v1');
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function writeTodosSafe(list) {
+    try {
+      localStorage.setItem('geotask_todos_v1', JSON.stringify(list));
+    } catch (_) {}
+  }
+
+  window.addTodoItem = function(e) {
+    try {
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      const textEl = document.getElementById('todo-input-text');
+      const priEl = document.getElementById('todo-input-priority');
+      const dueEl = document.getElementById('todo-input-due');
+      const pinEl = document.getElementById('todo-input-pin');
+
+      const text = textEl ? textEl.value.trim() : '';
+      if (!text) {
+        safeShowToast('⚠️ Vui lòng nhập nội dung việc cần làm!');
+        if (textEl) textEl.focus();
+        return false;
+      }
+
+      const list = readTodosSafe();
+      const pinned = pinEl ? !!pinEl.checked : true;
+      list.unshift({
+        id: 'td-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        text: text,
+        priority: priEl ? priEl.value : 'high',
+        dueDate: dueEl ? dueEl.value : '',
+        pinned: pinned,
+        done: false,
+        createdAt: new Date().toLocaleString('vi-VN')
+      });
+
+      writeTodosSafe(list);
+      if (textEl) textEl.value = '';
+      if (dueEl) dueEl.value = '';
+      if (typeof _todoBarHidden !== 'undefined') _todoBarHidden = false;
+
+      try { if (typeof renderTodos === 'function') renderTodos(); } catch (err) { console.error('renderTodos err:', err); }
+      try { if (typeof renderPinnedTodoBar === 'function') renderPinnedTodoBar(); } catch (err) { console.error('renderPinnedTodoBar err:', err); }
+
+      safeShowToast(pinned ? '📌 Đã thêm & treo lên đầu trang!' : '✓ Đã thêm việc cần làm!');
+      return false;
+    } catch (err) {
+      alert('Lỗi khi thêm việc: ' + (err && err.message ? err.message : err));
+      return false;
+    }
+  };
+
+  function bindTodoForm() {
+    const form = document.getElementById('todo-form');
+    if (form && !form.dataset.boundV11) {
+      form.dataset.boundV11 = '1';
+      form.addEventListener('submit', function(ev) {
+        ev.preventDefault();
+        window.addTodoItem(ev);
+      });
+    }
+    const btn = form ? form.querySelector('button') : null;
+    if (btn && !btn.dataset.boundV11) {
+      btn.dataset.boundV11 = '1';
+      btn.setAttribute('type', 'button');
+      btn.addEventListener('click', function(ev) {
+        ev.preventDefault();
+        window.addTodoItem(ev);
+      });
+    }
+    try { if (typeof renderTodos === 'function') renderTodos(); } catch (_) {}
+    try { if (typeof renderPinnedTodoBar === 'function') renderPinnedTodoBar(); } catch (_) {}
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bindTodoForm);
+  } else {
+    bindTodoForm();
+  }
+})();

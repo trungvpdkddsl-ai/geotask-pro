@@ -660,7 +660,7 @@
           </div>
 
           <!-- Form thêm việc nhanh -->
-          <form id="todo-form" onsubmit="addTodoItem(event)" class="grid grid-cols-1 md:grid-cols-12 gap-2.5 text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+          <form id="todo-form" onsubmit="window.addTodoItem(event); return false;" class="grid grid-cols-1 md:grid-cols-12 gap-2.5 text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-200">
             <div class="md:col-span-5">
               <input id="todo-input-text" type="text" required placeholder="Nhập việc cần làm / ghi chú nhắc nhở (VD: Gọi anh Tuấn bổ sung CCCD vợ)..." class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white font-medium focus:outline-none focus:border-teal-600" />
             </div>
@@ -1282,7 +1282,7 @@
   <!-- TOAST THÔNG BÁO -->
   <div id="toast" class="fixed bottom-4 right-4 z-50 hidden bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2"></div>
 
-  <script src="data.js?v=20261223"></script>
-  <script src="app.js?v=20261223"></script>
+  <script src="data.js?v=20261223_v11"></script>
+  <script src="app.js?v=20261223_v11"></script>
 </body>
 </html>
