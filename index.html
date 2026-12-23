@@ -1275,23 +1275,24 @@
   <!-- TOAST THÔNG BÁO -->
   <div id="toast" class="fixed bottom-4 right-4 z-50 hidden bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2"></div>
 
-  <script src="data.js?v=20261223_v18"></script>
-  <script src="app.js?v=20261223_v18"></script>
+  <script src="data.js?v=20261223_v19"></script>
+  <script src="app.js?v=20261223_v19"></script>
 
 <script>
 (function() {
-  const KEY = 'geotask_todos_v1';
-  let filter = 'all';
+  // === 1. VIỆC CẦN LÀM (không dùng MutationObserver / không setInterval) ===
+  const TODO_KEY = 'geotask_todos_v1';
+  let todoFilter = 'all';
 
-  function load() {
+  function loadTodos() {
     try {
-      const v = JSON.parse(localStorage.getItem(KEY) || '[]');
+      const v = JSON.parse(localStorage.getItem(TODO_KEY) || '[]');
       return Array.isArray(v) ? v : [];
-    } catch (e) { return []; }
+    } catch (_) { return []; }
   }
-  function save(list) {
-    localStorage.setItem(KEY, JSON.stringify(list));
-    paint();
+  function saveTodos(list) {
+    try { localStorage.setItem(TODO_KEY, JSON.stringify(list)); } catch (_) {}
+    paintTodos();
   }
   function esc(s) {
     return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1306,11 +1307,11 @@
     if (!el) return;
     el.textContent = msg;
     el.classList.remove('hidden');
-    clearTimeout(window.__gtTodoToast);
-    window.__gtTodoToast = setTimeout(() => el.classList.add('hidden'), 2800);
+    clearTimeout(window.__gtToastT);
+    window.__gtToastT = setTimeout(() => el.classList.add('hidden'), 2600);
   }
 
-  function addItem() {
+  function addTodo() {
     const inp = document.getElementById('todo-input-text');
     const pri = document.getElementById('todo-input-priority');
     const due = document.getElementById('todo-input-due');
@@ -1321,7 +1322,7 @@
       if (inp) inp.focus();
       return;
     }
-    const list = load();
+    const list = loadTodos();
     list.unshift({
       id: 'td_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
       text: text,
@@ -1331,30 +1332,25 @@
       done: false,
       createdAt: new Date().toLocaleString('vi-VN')
     });
-    save(list);
+    saveTodos(list);
     if (inp) inp.value = '';
     if (due) due.value = '';
     toast('Đã thêm việc cần làm!');
   }
 
-  function paint() {
-    const list = load().slice().sort((a, b) => (a.done - b.done) || (rank(a) - rank(b)));
-    const urgent = list.filter(t => !t.done && t.priority === 'urgent').length;
-    const pending = list.filter(t => !t.done).length;
-    const done = list.filter(t => t.done).length;
-
+  function paintTodos() {
+    const list = loadTodos().slice().sort((a, b) => (a.done - b.done) || (rank(a) - rank(b)));
     const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-    setTxt('todo-stat-urgent', urgent);
-    setTxt('todo-stat-pending', pending);
-    setTxt('todo-stat-done', done);
-    setTxt('nav-todo-count', pending);
+    setTxt('todo-stat-urgent', list.filter(t => !t.done && t.priority === 'urgent').length);
+    setTxt('todo-stat-pending', list.filter(t => !t.done).length);
+    setTxt('todo-stat-done', list.filter(t => t.done).length);
+    setTxt('nav-todo-count', list.filter(t => !t.done).length);
 
-    // Pinned bar on top
     const bar = document.getElementById('pinned-todo-bar');
     const chips = document.getElementById('pinned-todo-chips');
     const pinnedPending = list.filter(t => !t.done && t.pinned);
     if (bar && chips) {
-      if (pinnedPending.length === 0) {
+      if (!pinnedPending.length) {
         bar.classList.add('hidden');
         chips.innerHTML = '';
       } else {
@@ -1367,29 +1363,18 @@
       }
     }
 
-    // List container inside tab-todos
-    let box = document.getElementById('todo-list-container');
-    const tabTodos = document.getElementById('tab-todos');
-    if (!box && tabTodos) {
-      box = document.createElement('div');
-      box.id = 'todo-list-container';
-      box.className = 'space-y-2 mt-3';
-      tabTodos.appendChild(box);
-    }
+    const box = document.getElementById('todo-list-container');
     if (!box) return;
-
     const filtered = list.filter(t => {
-      if (filter === 'pending') return !t.done;
-      if (filter === 'pinned') return !t.done && t.pinned;
-      if (filter === 'done') return t.done;
+      if (todoFilter === 'pending') return !t.done;
+      if (todoFilter === 'pinned') return !t.done && t.pinned;
+      if (todoFilter === 'done') return t.done;
       return true;
     });
-
-    if (filtered.length === 0) {
+    if (!filtered.length) {
       box.innerHTML = '<div class="text-center py-8 text-slate-400 text-xs font-medium border border-dashed border-slate-200 rounded-xl">Chưa có công việc nào trong mục này.</div>';
       return;
     }
-
     box.innerHTML = filtered.map(t => {
       const badge = t.priority === 'urgent'
         ? '<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-bold text-[10px]">🔴 Khẩn cấp</span>'
@@ -1415,166 +1400,100 @@
     }).join('');
   }
 
-  // Capture-phase delegation so nothing can swallow clicks/submits
   document.addEventListener('submit', function(e) {
     if (e.target && e.target.id === 'todo-form') {
       e.preventDefault();
-      e.stopImmediatePropagation();
-      addItem();
+      addTodo();
     }
-  }, true);
-
+  });
   document.addEventListener('click', function(e) {
     const t = e.target;
     if (!t) return;
-    const form = document.getElementById('todo-form');
-    if (form && (t.matches('#todo-form button') || t.closest('#todo-form button'))) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      addItem();
-      return;
-    }
+    if (t.closest('#todo-form button')) { e.preventDefault(); addTodo(); return; }
     const tog = t.closest('[data-todo-toggle]');
     if (tog) {
       const id = tog.getAttribute('data-todo-toggle');
-      const list = load().map(x => x.id === id ? Object.assign({}, x, { done: !x.done }) : x);
-      save(list);
+      saveTodos(loadTodos().map(x => x.id === id ? Object.assign({}, x, { done: !x.done }) : x));
       return;
     }
     const pin = t.closest('[data-todo-pin]');
     if (pin) {
       const id = pin.getAttribute('data-todo-pin');
-      const list = load().map(x => x.id === id ? Object.assign({}, x, { pinned: !x.pinned }) : x);
-      save(list);
+      saveTodos(loadTodos().map(x => x.id === id ? Object.assign({}, x, { pinned: !x.pinned }) : x));
       return;
     }
     const del = t.closest('[data-todo-del]');
     if (del) {
-      const id = del.getAttribute('data-todo-del');
-      save(load().filter(x => x.id !== id));
+      saveTodos(loadTodos().filter(x => x.id !== del.getAttribute('data-todo-del')));
       return;
     }
     if (t.id && t.id.startsWith('todo-f-')) {
-      filter = t.id.replace('todo-f-', '');
-      paint();
+      todoFilter = t.id.replace('todo-f-', '');
+      paintTodos();
     }
-  }, true);
+  });
+  window.addTodoItem = addTodo;
+  window.renderTodos = paintTodos;
+  window.renderPinnedTodoBar = paintTodos;
 
-  window.addTodoItem = addItem;
-  window.renderTodos = paint;
-  window.renderPinnedTodoBar = paint;
+  // === 2. BƯỚC 4: MÃ TRA CỨU & GIA HẠN PHIẾU HẸN (KHÔNG MutationObserver) ===
+  function isStep4(s) { return typeof s === 'string' && s.trim().startsWith('4.'); }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', paint);
-  } else {
-    paint();
-  }
-  setTimeout(paint, 400);
-})();
-</script>
-
-
-<script>
-(function() {
-  function isStep4Stage(s) {
-    return typeof s === 'string' && s.trim().startsWith('4.');
-  }
-
-  function showStep4BoxIfNeeded() {
-    const stageEl = document.getElementById('sa-target-stage');
-    const lblEl = document.getElementById('sa-stage-label');
-    const box = document.getElementById('sa-step4-box');
-    const stageVal = (stageEl && stageEl.value) || (lblEl && lblEl.textContent) || '';
-    const active = isStep4Stage(stageVal);
-    if (!box) return;
-    box.classList.toggle('hidden', !active);
-
-    if (active && typeof state !== 'undefined' && Array.isArray(state.records)) {
-      const rec = state.records.find(r => r.id === state.activeDetailId);
+  const origOpenSA = window.openStageAssignModal;
+  if (typeof origOpenSA === 'function') {
+    window.openStageAssignModal = function(stage) {
+      origOpenSA.apply(this, arguments);
+      const box = document.getElementById('sa-step4-box');
       const codeInp = document.getElementById('sa-receipt-code');
       const dueInp = document.getElementById('sa-receipt-due-date');
-      if (rec) {
-        if (codeInp && !codeInp.dataset.dirty) codeInp.value = rec.receiptCode || '';
-        if (dueInp && !dueInp.dataset.dirty) dueInp.value = rec.receiptDueDate || rec.dueDate || '';
+      const active = isStep4(stage);
+      if (box) box.classList.toggle('hidden', !active);
+      if (active && typeof state !== 'undefined' && Array.isArray(state.records)) {
+        const rec = state.records.find(r => r.id === state.activeDetailId);
+        if (rec) {
+          if (codeInp) codeInp.value = rec.receiptCode || '';
+          if (dueInp) dueInp.value = rec.receiptDueDate || rec.dueDate || '';
+        }
       }
-    }
+    };
   }
 
-  // Watch stage-assign-modal visibility changes
-  const modal = document.getElementById('stage-assign-modal');
-  if (modal && typeof MutationObserver !== 'undefined') {
-    new MutationObserver(() => {
-      if (!modal.classList.contains('hidden')) {
-        const codeInp = document.getElementById('sa-receipt-code');
-        const dueInp = document.getElementById('sa-receipt-due-date');
-        if (codeInp) delete codeInp.dataset.dirty;
-        if (dueInp) delete dueInp.dataset.dirty;
-        showStep4BoxIfNeeded();
-      }
-    }).observe(modal, { attributes: true, attributeFilter: ['class'] });
-  }
-
-  document.addEventListener('input', function(e) {
-    if (!e.target) return;
-    if (e.target.id === 'sa-receipt-code' || e.target.id === 'sa-receipt-due-date') {
-      e.target.dataset.dirty = '1';
-    }
-  }, true);
-
-  // Persist receiptCode & extend dueDate on stage-assign-form submit (capture)
   document.addEventListener('submit', function(e) {
     if (!e.target || e.target.id !== 'stage-assign-form') return;
     const stageEl = document.getElementById('sa-target-stage');
-    const newStage = stageEl ? stageEl.value : '';
-    if (!isStep4Stage(newStage)) return;
-
+    if (!stageEl || !isStep4(stageEl.value)) return;
+    if (typeof state === 'undefined' || !Array.isArray(state.records)) return;
+    const rec = state.records.find(r => r.id === state.activeDetailId);
+    if (!rec) return;
     const codeInp = document.getElementById('sa-receipt-code');
     const dueInp = document.getElementById('sa-receipt-due-date');
     const receiptCode = codeInp ? codeInp.value.trim() : '';
     const receiptDueDate = dueInp ? dueInp.value : '';
-
-    if (typeof state !== 'undefined' && Array.isArray(state.records)) {
-      const rec = state.records.find(r => r.id === state.activeDetailId);
-      if (rec) {
-        if (receiptCode) rec.receiptCode = receiptCode;
-        if (receiptDueDate) {
-          rec.receiptDueDate = receiptDueDate;
-          rec.dueDate = receiptDueDate;
-          rec.history = rec.history || [];
-          rec.history.unshift({
-            time: (typeof nowTimeStr === 'function') ? nowTimeStr() : new Date().toLocaleString('vi-VN'),
-            user: (state.currentUser && state.currentUser.fullName) ? state.currentUser.fullName : 'Hệ thống',
-            action: 'Tự động gia hạn hạn hồ sơ theo phiếu hẹn: ' + receiptDueDate.split('-').reverse().join('/') + (receiptCode ? ' (Mã nộp: ' + receiptCode + ')' : '')
-          });
-        }
-        if (typeof saveRecordToCloud === 'function') {
-          saveRecordToCloud(rec);
-        }
-      }
+    if (receiptCode) rec.receiptCode = receiptCode;
+    if (receiptDueDate) {
+      rec.receiptDueDate = receiptDueDate;
+      rec.dueDate = receiptDueDate;
     }
-    setTimeout(paintStep4Badges, 200);
-    setTimeout(paintStep4Badges, 800);
+    if (typeof saveRecordToCloud === 'function') saveRecordToCloud(rec);
   }, true);
 
-  function paintStep4Badges() {
+  function paintStep4() {
     if (typeof state === 'undefined' || !Array.isArray(state.records)) return;
     const byId = new Map(state.records.map(r => [r.id, r]));
-
     document.querySelectorAll('#records-tbody tr[onclick]').forEach(tr => {
       const m = (tr.getAttribute('onclick') || '').match(/openDetailModal\('([^']+)'\)/);
       if (!m) return;
       const rec = byId.get(m[1]);
       if (!rec) return;
-      const step4 = isStep4Stage(rec.stage);
-      tr.classList.toggle('record-step4-glow', step4);
-
+      const active = isStep4(rec.stage);
+      tr.classList.toggle('record-step4-glow', active);
       const cell = tr.cells && tr.cells[0];
       if (!cell) return;
       let chip = cell.querySelector('.step4-receipt-chip');
-      if (rec.receiptCode || step4) {
+      if (rec.receiptCode || active) {
         if (!chip) {
           chip = document.createElement('div');
-          chip.className = 'step4-receipt-chip mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-100 text-sky-900 border border-sky-300 text-[10px] font-mono font-bold step4-badge-pulse';
+          chip.className = 'step4-receipt-chip mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-100 text-sky-900 border border-sky-300 text-[10px] font-mono font-bold';
           cell.appendChild(chip);
         }
         chip.textContent = rec.receiptCode ? ('🏛️ Mã nộp: ' + rec.receiptCode) : '🏛️ Đã nộp Một cửa';
@@ -1582,115 +1501,19 @@
         chip.remove();
       }
     });
-
-    document.querySelectorAll('#view-timeline-container [onclick]').forEach(card => {
-      const m = (card.getAttribute('onclick') || '').match(/openDetailModal\('([^']+)'\)/);
-      if (!m) return;
-      const rec = byId.get(m[1]);
-      if (!rec) return;
-      card.classList.toggle('record-card-step4', isStep4Stage(rec.stage));
-    });
   }
 
-  const tbody = document.getElementById('records-tbody');
-  if (tbody && typeof MutationObserver !== 'undefined') {
-    new MutationObserver(() => paintStep4Badges()).observe(tbody, { childList: true, subtree: true });
+  const origRender = window.renderRecords;
+  if (typeof origRender === 'function') {
+    window.renderRecords = function() {
+      origRender.apply(this, arguments);
+      paintStep4();
+    };
   }
-  setInterval(paintStep4Badges, 2000);
+
+  paintTodos();
+  paintStep4();
 })();
 </script>
-
-
-
-
-
-<script>
-(function() {
-  function getSessionKey() {
-    return (typeof STORAGE_KEYS !== 'undefined' && STORAGE_KEYS.SESSION) ? STORAGE_KEYS.SESSION : 'geotask_pro_v3_session';
-  }
-  function getUsersKey() {
-    return (typeof STORAGE_KEYS !== 'undefined' && STORAGE_KEYS.USERS) ? STORAGE_KEYS.USERS : 'geotask_pro_v3_users';
-  }
-  function fallbackUsers() {
-    if (typeof DEFAULT_USERS !== 'undefined' && Array.isArray(DEFAULT_USERS)) return DEFAULT_USERS;
-    return [
-      { username: 'trung', password: '123456', fullName: 'Lê Quang Trung', role: 'admin', status: 'active' }
-    ];
-  }
-  function handleLoginFallback(ev) {
-    const form = document.getElementById('login-form');
-    if (!form) return;
-    if (ev && ev.type === 'submit') ev.preventDefault();
-
-    const uInp = document.getElementById('login-username');
-    const pInp = document.getElementById('login-password');
-    const errEl = document.getElementById('login-error');
-    const uName = (uInp ? uInp.value : '').trim().toLowerCase();
-    const pass = pInp ? pInp.value : '';
-    const remember = document.getElementById('login-remember') ? document.getElementById('login-remember').checked : true;
-
-    let pool = [];
-    try {
-      if (typeof state !== 'undefined' && Array.isArray(state.users) && state.users.length) pool = state.users;
-    } catch (_) {}
-    if (!pool.length) {
-      try {
-        const cached = JSON.parse(localStorage.getItem(getUsersKey()) || '[]');
-        if (Array.isArray(cached) && cached.length) pool = cached;
-      } catch (_) {}
-    }
-    if (!pool.length) pool = fallbackUsers();
-
-    const user = pool.find(u => String(u.username || '').toLowerCase() === uName && String(u.password || '') === pass);
-    if (!user) {
-      if (errEl) {
-        errEl.textContent = 'Sai tên đăng nhập hoặc mật khẩu.';
-        errEl.classList.remove('hidden');
-      }
-      return;
-    }
-    if (user.status === 'locked') {
-      if (errEl) {
-        errEl.textContent = 'Tài khoản này đang bị tạm khóa. Vui lòng liên hệ Quản lý hệ thống!';
-        errEl.classList.remove('hidden');
-      }
-      return;
-    }
-    if (errEl) errEl.classList.add('hidden');
-
-    try {
-      if (typeof state !== 'undefined') state.currentUser = user;
-      if (remember) {
-        localStorage.setItem(getSessionKey(), JSON.stringify({ username: user.username }));
-      } else {
-        localStorage.removeItem(getSessionKey());
-      }
-    } catch (_) {}
-
-    if (typeof enterApp === 'function') {
-      try { enterApp(); return; } catch (_) {}
-    }
-    const loginScreen = document.getElementById('login-screen');
-    const appShell = document.getElementById('app-shell');
-    if (loginScreen) loginScreen.classList.add('hidden');
-    if (appShell) appShell.classList.remove('hidden');
-    const nameEl = document.getElementById('current-user-name');
-    if (nameEl) nameEl.textContent = user.fullName || user.username;
-  }
-
-  document.addEventListener('submit', function(e) {
-    if (e.target && e.target.id === 'login-form') {
-      setTimeout(function() {
-        const loginScreen = document.getElementById('login-screen');
-        if (loginScreen && !loginScreen.classList.contains('hidden')) {
-          handleLoginFallback(e);
-        }
-      }, 150);
-    }
-  }, false);
-})();
-</script>
-
 </body>
 </html>
