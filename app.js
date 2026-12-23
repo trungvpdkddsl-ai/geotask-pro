@@ -64,6 +64,8 @@ function sanitizeRecord(rec) {
   if (!Array.isArray(r.drive.files)) r.drive.files = [];
   r.totalFee = Number(r.totalFee || 0);
   r.paidFee = Number(r.paidFee || 0);
+  if (rec && rec.receiptCode) r.receiptCode = rec.receiptCode;
+  if (rec && rec.receiptDueDate) r.receiptDueDate = rec.receiptDueDate;
   return r;
 }
 
@@ -2619,23 +2621,21 @@ window.addTodoItem = function(e) {
 })();
 
 
+
+
 // =========================================================
-// PATCH v1.3: MÃ TRA CỨU, TỰ ĐỘNG GIA HẠN PHIẾU HẸN & HIỆU ỨNG BƯỚC 4
+// PATCH v1.4: MÃ TRA CỨU, TỰ ĐỘNG GIA HẠN PHIẾU HẸN & HIỆU ỨNG BƯỚC 4
 // =========================================================
 (function() {
   function isStep4(rec) {
     return !!(rec && typeof rec.stage === 'string' && rec.stage.startsWith('4.'));
   }
 
-  const origOpenStageAssignModal = window.openStageAssignModal;
-  window.openStageAssignModal = function(stage) {
-    if (typeof origOpenStageAssignModal === 'function') {
-      origOpenStageAssignModal(stage);
-    }
+  function syncStep4ModalBox(stage) {
     const box = document.getElementById('sa-step4-box');
     const codeInp = document.getElementById('sa-receipt-code');
     const dueInp = document.getElementById('sa-receipt-due-date');
-    const rec = (typeof state !== 'undefined' && state.records)
+    const rec = (typeof state !== 'undefined' && Array.isArray(state.records))
       ? state.records.find(r => r.id === state.activeDetailId)
       : null;
 
@@ -2645,13 +2645,18 @@ window.addTodoItem = function(e) {
       if (codeInp) codeInp.value = rec.receiptCode || '';
       if (dueInp) dueInp.value = rec.receiptDueDate || rec.dueDate || '';
     }
+  }
+
+  const baseOpenStageAssignModal = typeof openStageAssignModal === 'function' ? openStageAssignModal : null;
+  window.openStageAssignModal = function(stage) {
+    if (baseOpenStageAssignModal) baseOpenStageAssignModal(stage);
+    syncStep4ModalBox(stage);
   };
 
-  function enhanceStep4Display() {
+  function applyStep4Visuals() {
     if (typeof state === 'undefined' || !Array.isArray(state.records)) return;
     const byId = new Map(state.records.map(r => [r.id, r]));
 
-    // Table rows in Đang xử lý
     document.querySelectorAll('#records-tbody tr[onclick]').forEach(tr => {
       const m = (tr.getAttribute('onclick') || '').match(/openDetailModal\('([^']+)'\)/);
       if (!m) return;
@@ -2661,17 +2666,20 @@ window.addTodoItem = function(e) {
       tr.classList.toggle('record-step4-glow', step4);
 
       const firstCell = tr.cells && tr.cells[0];
-      if (firstCell && !firstCell.querySelector('.step4-receipt-chip')) {
-        if (rec.receiptCode || step4) {
-          const chip = document.createElement('div');
+      if (!firstCell) return;
+      let chip = firstCell.querySelector('.step4-receipt-chip');
+      if (rec.receiptCode || step4) {
+        if (!chip) {
+          chip = document.createElement('div');
           chip.className = 'step4-receipt-chip mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-100 text-sky-900 border border-sky-300 text-[10px] font-mono font-bold step4-badge-pulse';
-          chip.textContent = rec.receiptCode ? ('🏛️ Mã nộp: ' + rec.receiptCode) : '🏛️ Đã nộp Một cửa';
           firstCell.appendChild(chip);
         }
+        chip.textContent = rec.receiptCode ? ('🏛️ Mã nộp: ' + rec.receiptCode) : '🏛️ Đã nộp Một cửa';
+      } else if (chip) {
+        chip.remove();
       }
     });
 
-    // Timeline cards
     document.querySelectorAll('#view-timeline-container [onclick]').forEach(card => {
       const m = (card.getAttribute('onclick') || '').match(/openDetailModal\('([^']+)'\)/);
       if (!m) return;
@@ -2680,7 +2688,6 @@ window.addTodoItem = function(e) {
       card.classList.toggle('record-card-step4', isStep4(rec));
     });
 
-    // Detail modal receipt chip
     const detCodeEl = document.getElementById('det-code');
     if (detCodeEl && state.activeDetailId) {
       const rec = byId.get(state.activeDetailId);
@@ -2701,7 +2708,6 @@ window.addTodoItem = function(e) {
     }
   }
 
-  // Intercept stage-assign-form submit in capture phase to persist receiptCode & auto-extend dueDate
   document.addEventListener('submit', function(e) {
     if (!e.target || e.target.id !== 'stage-assign-form') return;
     if (typeof state === 'undefined' || !Array.isArray(state.records)) return;
@@ -2729,23 +2735,26 @@ window.addTodoItem = function(e) {
     if (typeof saveRecordToCloud === 'function') {
       saveRecordToCloud(rec);
     }
-    setTimeout(enhanceStep4Display, 120);
+    setTimeout(applyStep4Visuals, 150);
+    setTimeout(applyStep4Visuals, 600);
   }, true);
 
-  const origRenderRecords = window.renderRecords;
-  if (typeof origRenderRecords === 'function') {
-    window.renderRecords = function() {
-      origRenderRecords.apply(this, arguments);
-      enhanceStep4Display();
-    };
-  }
-  const origRenderDetail = window.renderDetailModalContent;
-  if (typeof origRenderDetail === 'function') {
-    window.renderDetailModalContent = function() {
-      origRenderDetail.apply(this, arguments);
-      enhanceStep4Display();
-    };
+  const baseRenderRecords = typeof renderRecords === 'function' ? renderRecords : null;
+  window.renderRecords = function() {
+    if (baseRenderRecords) baseRenderRecords.apply(this, arguments);
+    applyStep4Visuals();
+  };
+
+  const baseRenderDetail = typeof renderDetailModalContent === 'function' ? renderDetailModalContent : null;
+  window.renderDetailModalContent = function() {
+    if (baseRenderDetail) baseRenderDetail.apply(this, arguments);
+    applyStep4Visuals();
+  };
+
+  const tbody = document.getElementById('records-tbody');
+  if (tbody && typeof MutationObserver !== 'undefined') {
+    new MutationObserver(() => applyStep4Visuals()).observe(tbody, { childList: true, subtree: true });
   }
 
-  setTimeout(enhanceStep4Display, 350);
+  setTimeout(applyStep4Visuals, 400);
 })();
