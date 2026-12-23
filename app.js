@@ -698,7 +698,7 @@ function closeRecordModal() {
   document.getElementById('record-modal').classList.add('hidden');
 }
 
-document.getElementById('record-form').addEventListener('submit', async function (e) {
+document.getElementById('record-form')?.addEventListener('submit', async function (e) {
   e.preventDefault();
   const editId = document.getElementById('rec-edit-id').value;
   const code = document.getElementById('rec-code').value.trim();
@@ -901,7 +901,7 @@ function openStageAssignModal(stage) {
   document.getElementById('stage-assign-modal').classList.remove('hidden');
 }
 
-document.getElementById('stage-assign-form').addEventListener('submit', async function (e) {
+document.getElementById('stage-assign-form')?.addEventListener('submit', async function (e) {
   e.preventDefault();
   const rec = state.records.find(r => r.id === state.activeDetailId);
   if (!rec) return;
@@ -1668,7 +1668,7 @@ function openEditUserModal(username) {
   document.getElementById('edit-user-modal').classList.remove('hidden');
 }
 
-document.getElementById('edit-user-form').addEventListener('submit', async function (e) {
+document.getElementById('edit-user-form')?.addEventListener('submit', async function (e) {
   e.preventDefault();
   const username = document.getElementById('edit-usr-username').value;
   const u = state.users.find(x => x.username === username);
@@ -1726,7 +1726,7 @@ function openMyProfileModal() {
   document.getElementById('my-profile-modal').classList.remove('hidden');
 }
 
-document.getElementById('my-profile-form').addEventListener('submit', async function (e) {
+document.getElementById('my-profile-form')?.addEventListener('submit', async function (e) {
   e.preventDefault();
   if (!state.currentUser) return;
   const u = state.users.find(x => x.username === state.currentUser.username);
@@ -1804,7 +1804,7 @@ function openAddUserModal() {
   document.getElementById('user-modal').classList.remove('hidden');
 }
 
-document.getElementById('user-form').addEventListener('submit', async function (e) {
+document.getElementById('user-form')?.addEventListener('submit', async function (e) {
   e.preventDefault();
   const u = {
     fullName: document.getElementById('usr-fullname').value.trim(),
@@ -1824,7 +1824,7 @@ document.getElementById('user-form').addEventListener('submit', async function (
   showToast(`Đã tạo tài khoản @${u.username}`);
 });
 
-document.getElementById('login-form').addEventListener('submit', async function (e) {
+document.getElementById('login-form')?.addEventListener('submit', async function (e) {
   e.preventDefault();
   const uName = document.getElementById('login-username').value.trim().toLowerCase();
   const pass = document.getElementById('login-password').value;
@@ -1856,7 +1856,7 @@ document.getElementById('login-form').addEventListener('submit', async function 
   enterApp();
 });
 
-document.getElementById('register-form').addEventListener('submit', async function (e) {
+document.getElementById('register-form')?.addEventListener('submit', async function (e) {
   e.preventDefault();
   const errEl = document.getElementById('register-error');
   const okEl = document.getElementById('register-success');
