@@ -76,3 +76,23 @@ body {
     margin: 0;
   }
 }
+
+
+/* Hiệu ứng đặc biệt cho hồ sơ đã nộp Một cửa / VPĐKĐĐ (Bước 4) */
+.record-step4-glow {
+  position: relative;
+  box-shadow: inset 4px 0 0 #0284c7, 0 0 0 1px rgba(14, 165, 233, 0.25);
+  background-image: linear-gradient(90deg, rgba(14, 165, 233, 0.08) 0%, rgba(255, 255, 255, 0) 45%);
+}
+.record-card-step4 {
+  border: 1.5px solid #0284c7 !important;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.14), 0 4px 14px rgba(2, 132, 199, 0.12);
+  background-image: linear-gradient(135deg, rgba(14, 165, 233, 0.07) 0%, rgba(255, 255, 255, 0.95) 55%);
+}
+@keyframes step4Pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(2, 132, 199, 0.45); }
+  50% { box-shadow: 0 0 0 5px rgba(2, 132, 199, 0); }
+}
+.step4-badge-pulse {
+  animation: step4Pulse 2.2s infinite;
+}
