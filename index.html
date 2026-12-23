@@ -1282,7 +1282,203 @@
   <!-- TOAST THÔNG BÁO -->
   <div id="toast" class="fixed bottom-4 right-4 z-50 hidden bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2"></div>
 
-  <script src="data.js?v=20261223_v11"></script>
-  <script src="app.js?v=20261223_v11"></script>
+  <script src="data.js?v=20261223_v12"></script>
+  <script src="app.js?v=20261223_v12"></script>
+
+<script>
+(function() {
+  const KEY = 'geotask_todos_v1';
+  let filter = 'all';
+
+  function load() {
+    try {
+      const v = JSON.parse(localStorage.getItem(KEY) || '[]');
+      return Array.isArray(v) ? v : [];
+    } catch (e) { return []; }
+  }
+  function save(list) {
+    localStorage.setItem(KEY, JSON.stringify(list));
+    paint();
+  }
+  function esc(s) {
+    return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function rank(t) {
+    const p = t.priority === 'urgent' ? 0 : (t.priority === 'high' ? 1 : 2);
+    const d = t.dueDate ? Date.parse(t.dueDate) : 9e15;
+    return p * 1e16 + d;
+  }
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(window.__gtTodoToast);
+    window.__gtTodoToast = setTimeout(() => el.classList.add('hidden'), 2800);
+  }
+
+  function addItem() {
+    const inp = document.getElementById('todo-input-text');
+    const pri = document.getElementById('todo-input-priority');
+    const due = document.getElementById('todo-input-due');
+    const pin = document.getElementById('todo-input-pin');
+    const text = inp ? inp.value.trim() : '';
+    if (!text) {
+      toast('Vui lòng nhập nội dung việc cần làm!');
+      if (inp) inp.focus();
+      return;
+    }
+    const list = load();
+    list.unshift({
+      id: 'td_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      text: text,
+      priority: pri ? pri.value : 'high',
+      dueDate: due ? due.value : '',
+      pinned: pin ? !!pin.checked : true,
+      done: false,
+      createdAt: new Date().toLocaleString('vi-VN')
+    });
+    save(list);
+    if (inp) inp.value = '';
+    if (due) due.value = '';
+    toast('Đã thêm việc cần làm!');
+  }
+
+  function paint() {
+    const list = load().slice().sort((a, b) => (a.done - b.done) || (rank(a) - rank(b)));
+    const urgent = list.filter(t => !t.done && t.priority === 'urgent').length;
+    const pending = list.filter(t => !t.done).length;
+    const done = list.filter(t => t.done).length;
+
+    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setTxt('todo-stat-urgent', urgent);
+    setTxt('todo-stat-pending', pending);
+    setTxt('todo-stat-done', done);
+    setTxt('nav-todo-count', pending);
+
+    // Pinned bar on top
+    const bar = document.getElementById('pinned-todo-bar');
+    const chips = document.getElementById('pinned-todo-chips');
+    const pinnedPending = list.filter(t => !t.done && t.pinned);
+    if (bar && chips) {
+      if (pinnedPending.length === 0) {
+        bar.classList.add('hidden');
+        chips.innerHTML = '';
+      } else {
+        bar.classList.remove('hidden');
+        chips.innerHTML = pinnedPending.map(t =>
+          '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-950 border border-amber-300">' +
+          (t.priority === 'urgent' ? '🔴' : (t.priority === 'high' ? '🟡' : '🟢')) + ' ' + esc(t.text) +
+          '</span>'
+        ).join('');
+      }
+    }
+
+    // List container inside tab-todos
+    let box = document.getElementById('todo-list-container');
+    const tabTodos = document.getElementById('tab-todos');
+    if (!box && tabTodos) {
+      box = document.createElement('div');
+      box.id = 'todo-list-container';
+      box.className = 'space-y-2 mt-3';
+      tabTodos.appendChild(box);
+    }
+    if (!box) return;
+
+    const filtered = list.filter(t => {
+      if (filter === 'pending') return !t.done;
+      if (filter === 'pinned') return !t.done && t.pinned;
+      if (filter === 'done') return t.done;
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      box.innerHTML = '<div class="text-center py-8 text-slate-400 text-xs font-medium border border-dashed border-slate-200 rounded-xl">Chưa có công việc nào trong mục này.</div>';
+      return;
+    }
+
+    box.innerHTML = filtered.map(t => {
+      const badge = t.priority === 'urgent'
+        ? '<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-bold text-[10px]">🔴 Khẩn cấp</span>'
+        : (t.priority === 'high'
+          ? '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">🟡 Quan trọng</span>'
+          : '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold text-[10px]">🟢 Bình thường</span>');
+      const due = t.dueDate ? '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold text-[10px]">📅 ' + esc(t.dueDate) + '</span>' : '';
+      return (
+        '<div class="flex items-center justify-between gap-3 p-3 rounded-xl border ' + (t.done ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-slate-200 shadow-sm') + '">' +
+          '<div class="flex items-start gap-2.5 min-w-0">' +
+            '<input type="checkbox" data-todo-toggle="' + esc(t.id) + '" ' + (t.done ? 'checked' : '') + ' class="mt-1 w-4 h-4 accent-teal-600 cursor-pointer" />' +
+            '<div class="min-w-0">' +
+              '<div class="text-xs font-bold ' + (t.done ? 'line-through text-slate-400' : 'text-slate-800') + '">' + esc(t.text) + '</div>' +
+              '<div class="flex flex-wrap items-center gap-1.5 mt-1">' + badge + due + '<span class="text-[10px] text-slate-400">' + esc(t.createdAt || '') + '</span></div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="flex items-center gap-1.5 shrink-0">' +
+            '<button type="button" data-todo-pin="' + esc(t.id) + '" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ' + (t.pinned ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-slate-100 text-slate-600') + '">📌 ' + (t.pinned ? 'Đang ghim' : 'Ghim') + '</button>' +
+            '<button type="button" data-todo-del="' + esc(t.id) + '" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold cursor-pointer">🗑️</button>' +
+          '</div>' +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  // Capture-phase delegation so nothing can swallow clicks/submits
+  document.addEventListener('submit', function(e) {
+    if (e.target && e.target.id === 'todo-form') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      addItem();
+    }
+  }, true);
+
+  document.addEventListener('click', function(e) {
+    const t = e.target;
+    if (!t) return;
+    const form = document.getElementById('todo-form');
+    if (form && (t.matches('#todo-form button') || t.closest('#todo-form button'))) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      addItem();
+      return;
+    }
+    const tog = t.closest('[data-todo-toggle]');
+    if (tog) {
+      const id = tog.getAttribute('data-todo-toggle');
+      const list = load().map(x => x.id === id ? Object.assign({}, x, { done: !x.done }) : x);
+      save(list);
+      return;
+    }
+    const pin = t.closest('[data-todo-pin]');
+    if (pin) {
+      const id = pin.getAttribute('data-todo-pin');
+      const list = load().map(x => x.id === id ? Object.assign({}, x, { pinned: !x.pinned }) : x);
+      save(list);
+      return;
+    }
+    const del = t.closest('[data-todo-del]');
+    if (del) {
+      const id = del.getAttribute('data-todo-del');
+      save(load().filter(x => x.id !== id));
+      return;
+    }
+    if (t.id && t.id.startsWith('todo-f-')) {
+      filter = t.id.replace('todo-f-', '');
+      paint();
+    }
+  }, true);
+
+  window.addTodoItem = addItem;
+  window.renderTodos = paint;
+  window.renderPinnedTodoBar = paint;
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', paint);
+  } else {
+    paint();
+  }
+  setTimeout(paint, 400);
+})();
+</script>
+
 </body>
 </html>
